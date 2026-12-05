@@ -9,13 +9,15 @@ especificación de la app (`settings.APPS_HUB_IMPORT_SPEC`):
             "rename": {"user": "owner_sub"},           # campos renombrados (user -> owner_sub por defecto)
             "drop": ["campo_que_ya_no_existe"],
             "transform": "modulo.funcion",             # opcional: fields -> fields
+            "on_conflict": "ignore",                   # opcional: no actualizar filas ya importadas (append-only)
         },
         ...
     }
 
 El campo de usuario (una clave natural ["username"] en el JSON) se traduce a `sub` con el mapeo de usuarios.
 Se conservan las claves primarias de apps-hub, así las relaciones entre filas siguen valiendo, y se hace upsert
-por clave primaria: repetir la importación deja la base de datos igual.
+por clave primaria: repetir la importación deja la base de datos igual. En tablas append-only (un trigger rechaza
+UPDATE) se usa `"on_conflict": "ignore"`: la fila que ya existe se deja como está.
 """
 
 import logging
@@ -52,6 +54,11 @@ class AppsHubImporter:
         stdout=None,
     ):
         self.spec = {k.lower(): v for k, v in spec.items()}
+        self.ignore_conflicts = {
+            apps.get_model(rule["model"])._meta.label_lower
+            for rule in self.spec.values()
+            if rule.get("on_conflict") == "ignore"
+        }
         self.user_map = user_map
         self.default_sub = default_sub
         self.batch_size = batch_size
@@ -128,6 +135,8 @@ class AppsHubImporter:
             return
         pk = model._meta.pk
         update_fields = [f.name for f in model._meta.concrete_fields if not f.primary_key]
+        if model._meta.label_lower in self.ignore_conflicts:
+            update_fields = []
         model._default_manager.bulk_create(
             batch,
             update_conflicts=bool(update_fields),

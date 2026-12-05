@@ -36,3 +36,17 @@ def test_import_is_idempotent_and_maps_users(dump, tmp_path):
 def test_import_fails_on_unmapped_user(dump):
     with pytest.raises(CommandError, match="ana"):
         call_command("import_from_apps_hub", str(dump))
+
+
+@pytest.mark.django_db(transaction=True)
+def test_on_conflict_ignore_keeps_existing_rows(dump, tmp_path, settings, monkeypatch):
+    """Tablas append-only: repetir la importación no actualiza (el UPDATE lo rechazaría un trigger)."""
+    import tests.test_importer as module
+
+    monkeypatch.setitem(module.SPEC, "old_app.oldprofile", {**SPEC["old_app.oldprofile"], "on_conflict": "ignore"})
+    mapping = tmp_path / "users.json"
+    mapping.write_text(json.dumps({"ana": "sub-ana"}))
+    call_command("import_from_apps_hub", str(dump), "--user-map", str(mapping))
+    Profile.objects.filter(pk=7).update(name="Cambiado aquí")
+    call_command("import_from_apps_hub", str(dump), "--user-map", str(mapping))
+    assert Profile.objects.get(pk=7).name == "Cambiado aquí"

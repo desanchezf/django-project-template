@@ -3,8 +3,8 @@
 Importa una exportación `dumpdata` de apps-hub. Idempotente (upsert por clave primaria).
 
 Mapeo de usuarios (username de apps-hub -> sub de OIDC), por orden de prioridad:
-  --user-map fichero.json  ({"david": "a1b2...", ...})
-  APPS_HUB_USER_MAP        ("david=a1b2...,demo=c3d4...")
+  --user-map fichero.json  ({"ana": "a1b2...", ...})
+  APPS_HUB_USER_MAP        ("ana=a1b2...,demo=c3d4...")
   --default-sub SUB        (todos los usuarios sin mapeo pasan a ser este)
 """
 

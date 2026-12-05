@@ -50,3 +50,29 @@ def test_on_conflict_ignore_keeps_existing_rows(dump, tmp_path, settings, monkey
     Profile.objects.filter(pk=7).update(name="Cambiado aquí")
     call_command("import_from_apps_hub", str(dump), "--user-map", str(mapping))
     assert Profile.objects.get(pk=7).name == "Cambiado aquí"
+
+
+@pytest.mark.django_db(transaction=True)
+def test_batches_are_also_split_by_size(tmp_path, monkeypatch):
+    """Filas grandes: el lote se vacía antes de pasar de max_batch_bytes (PostgreSQL no admite sentencias de 1 GB)."""
+    from common.importer import AppsHubImporter
+
+    path = tmp_path / "big.json"
+    rows = [
+        {"model": "old_app.oldprofile", "pk": pk, "fields": {"user": [f"u{pk}"], "name": "x" * 100}}
+        for pk in range(1, 6)
+    ]
+    path.write_text(json.dumps(rows))
+    importer = AppsHubImporter(SPEC, {f"u{pk}": f"sub-{pk}" for pk in range(1, 6)}, max_batch_bytes=250)
+    flushed = []
+    original = importer._flush
+
+    def spy(model, batch, m2m):
+        flushed.append(len(batch))
+        original(model, batch, m2m)
+
+    monkeypatch.setattr(importer, "_flush", spy)
+    importer.run(str(path))
+    assert sum(flushed) == 5
+    assert max(flushed) <= 2
+    assert Profile.objects.count() == 5

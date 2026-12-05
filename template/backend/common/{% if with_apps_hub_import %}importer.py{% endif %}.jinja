@@ -20,6 +20,7 @@ por clave primaria: repetir la importación deja la base de datos igual. En tabl
 UPDATE) se usa `"on_conflict": "ignore"`: la fila que ya existe se deja como está.
 """
 
+import json
 import logging
 from collections import Counter
 from collections.abc import Iterator
@@ -50,6 +51,7 @@ class AppsHubImporter:
         *,
         default_sub: str | None = None,
         batch_size: int = 2000,
+        max_batch_bytes: int = 64 * 1024 * 1024,
         media_root: str | None = None,
         stdout=None,
     ):
@@ -62,6 +64,9 @@ class AppsHubImporter:
         self.user_map = user_map
         self.default_sub = default_sub
         self.batch_size = batch_size
+        # Además de por filas, el lote se vacía por tamaño: una sola sentencia de PostgreSQL no puede pasar de 1 GB
+        # (2000 filas de payloads crudos de varios cientos de KB sí lo pasan).
+        self.max_batch_bytes = max_batch_bytes
         self.media_root = media_root
         self.stdout = stdout
         self.imported: Counter = Counter()
@@ -113,6 +118,19 @@ class AppsHubImporter:
         with open(path, "rb") as fh:
             yield from ijson.items(fh, "item", use_float=True)
 
+    @staticmethod
+    def _approx_size(instance) -> int:
+        size = 0
+        for field in instance._meta.concrete_fields:
+            value = getattr(instance, field.attname)
+            if isinstance(value, (str, bytes)):
+                size += len(value)
+            elif isinstance(value, (dict, list)):
+                size += len(json.dumps(value, default=str))
+            else:
+                size += 16
+        return size
+
     def _copy_files(self, instance) -> None:
         if not self.media_root:
             return
@@ -151,19 +169,22 @@ class AppsHubImporter:
 
     def run(self, path: str) -> None:
         translated = (t for t in (self.translate(o) for o in self.iter_objects(path)) if t is not None)
-        current_model, batch, m2m = None, [], []
+        current_model, batch, m2m, batch_bytes = None, [], [], 0
         with transaction.atomic():
             for deserialized in serializers.deserialize("python", translated, handle_forward_references=True):
                 instance = deserialized.object
                 model = type(instance)
-                if model is not current_model or len(batch) >= self.batch_size:
+                size = self._approx_size(instance)
+                full = len(batch) >= self.batch_size or (batch and batch_bytes + size > self.max_batch_bytes)
+                if model is not current_model or full:
                     self._flush(current_model, batch, m2m)
-                    batch, m2m = [], []
+                    batch, m2m, batch_bytes = [], [], 0
                     if model is not current_model and self.stdout:
                         self.stdout.write(f"  {model._meta.label}…")
                     current_model = model
                 self._copy_files(instance)
                 batch.append(instance)
+                batch_bytes += size
                 if deserialized.m2m_data:
                     m2m.append((instance, deserialized.m2m_data))
             self._flush(current_model, batch, m2m)

@@ -32,7 +32,7 @@ from django.core import serializers
 from django.core.files import File
 from django.core.files.storage import default_storage
 from django.core.management.color import no_style
-from django.db import connection, models, transaction
+from django.db import connection, models, reset_queries, transaction
 from django.utils import timezone
 from django.utils.module_loading import import_string
 
@@ -192,6 +192,8 @@ class AppsHubImporter:
             for name, ids in data.items():
                 getattr(instance, name).set(ids)
         self.imported[model._meta.label] += len(batch)
+        # Con DEBUG=1 (standalone) Django guarda cada consulta en connection.queries: millones de filas son GB de RAM.
+        reset_queries()
 
     def run(self, path: str) -> None:
         translated = (t for t in (self.translate(o) for o in self.iter_objects(path)) if t is not None)

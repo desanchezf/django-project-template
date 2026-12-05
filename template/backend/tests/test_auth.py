@@ -51,3 +51,12 @@ def test_dev_sub_only_when_configured(settings):
     resp = APIClient().get("/api/me/")
     assert resp.status_code == 200
     assert resp.json()["sub"] == "dev-sub"
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize(("groups", "is_admin"), [(["hub-admins"], True), (["otros"], False), (None, False)])
+def test_admin_comes_from_idp_group(make_token, settings, groups, is_admin):
+    settings.OIDC_ADMIN_GROUP = "hub-admins"
+    client = APIClient()
+    client.credentials(HTTP_AUTHORIZATION=f"Bearer {make_token(groups=groups)}")
+    assert client.get("/api/me/").json()["is_admin"] is is_admin

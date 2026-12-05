@@ -48,6 +48,7 @@ class MeView(APIView):
         return Response(
             {
                 "sub": request.user.sub,
+                "is_admin": request.user.is_admin,
                 "claims": {k: request.user.claims.get(k) for k in ("preferred_username", "name", "email", "groups")},
                 "profile": ProfileSerializer(request.user.profile).data,
             }

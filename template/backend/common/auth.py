@@ -34,8 +34,13 @@ class HubUser:
     is_authenticated: bool = True
     is_anonymous: bool = False
     is_active: bool = True
-    is_staff: bool = False
-    is_superuser: bool = False
+
+    @property
+    def is_admin(self) -> bool:
+        """Administrador del hub: está en el grupo OIDC_ADMIN_GROUP del IdP (el mismo que da acceso al admin)."""
+        return settings.OIDC_ADMIN_GROUP in (self.claims.get("groups") or [])
+
+    is_staff = is_superuser = is_admin
 
     @property
     def pk(self) -> str:
@@ -119,7 +124,10 @@ class OIDCBearerAuthentication(authentication.BaseAuthentication):
         auth = authentication.get_authorization_header(request).split()
         if not auth or auth[0].lower() != b"bearer":
             if settings.AUTH_DEV_SUB:
-                user = HubUser(sub=settings.AUTH_DEV_SUB, claims={"preferred_username": "dev", "name": "Dev"})
+                user = HubUser(
+                    sub=settings.AUTH_DEV_SUB,
+                    claims={"preferred_username": "dev", "name": "Dev", "groups": [settings.OIDC_ADMIN_GROUP]},
+                )
                 context.user_sub.set(user.sub)
                 return user, None
             return None

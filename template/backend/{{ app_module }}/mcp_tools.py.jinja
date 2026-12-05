@@ -1,0 +1,14 @@
+"""Herramientas y prompts MCP de {{ app_title }} (los usa el asistente del hub; ver common/mcp.py)."""
+
+from common import mcp
+
+SYSTEM_PROMPT = """Eres el asistente de {{ app_title }}. Responde en español, claro y breve, y usa solo los datos
+que te den las herramientas de la app; si algo no está, dilo."""
+
+mcp.prompt("sistema", "Papel y reglas del asistente en {{ app_title }}", SYSTEM_PROMPT)
+
+
+@mcp.tool("perfil", "Perfil del usuario en {{ app_title }}")
+def perfil(user) -> dict:
+    p = user.profile
+    return {"nombre": p.name, "usuario": p.username, "email": p.email, "alta": p.created_at}

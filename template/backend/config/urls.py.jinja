@@ -3,6 +3,7 @@ from django.contrib import admin
 from django.urls import include, path
 
 from common import views as common_views
+from common.mcp import MCPView
 
 urlpatterns = [
     path("health", common_views.health, name="health"),
@@ -11,6 +12,7 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("oidc/", include("mozilla_django_oidc.urls")),
     path("api/me/", common_views.MeView.as_view(), name="me"),
+    path("mcp", MCPView.as_view(), name="mcp"),
     path("api/", include("{{ app_module }}.urls")),
 ]
 

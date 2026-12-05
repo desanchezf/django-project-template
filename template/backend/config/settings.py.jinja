@@ -200,6 +200,10 @@ if S3_BUCKET:  # MinIO de platform (o cualquier S3)
         },
     }
 
+# --- Correo (EMAIL_URL: smtp+tls://usuario:clave@host:587; por defecto, a la consola) -----------------------------
+vars().update(environ.Env.email_url_config(env("EMAIL_URL", default="") or "consolemail://"))
+DEFAULT_FROM_EMAIL = env("DEFAULT_FROM_EMAIL", default="") or f"{APP_TITLE} <no-reply@{APP_NAME}.local>"
+
 # --- i18n -------------------------------------------------------------------------------------------------------
 LANGUAGE_CODE = "es-es"
 TIME_ZONE = env("TIME_ZONE", default="Europe/Madrid")

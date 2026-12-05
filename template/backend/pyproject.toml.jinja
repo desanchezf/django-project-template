@@ -51,4 +51,5 @@ extend-exclude = ["*/migrations/*"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP", "DJ"]
-ignore = ["DJ001"]
+# DJ001: CharField null; DJ012: orden de métodos del modelo (el código portado de apps-hub no lo sigue)
+ignore = ["DJ001", "DJ012"]

@@ -24,6 +24,7 @@ import json
 import logging
 from collections import Counter
 from collections.abc import Iterator
+from contextlib import contextmanager
 
 import ijson
 from django.apps import apps
@@ -32,6 +33,7 @@ from django.core.files import File
 from django.core.files.storage import default_storage
 from django.core.management.color import no_style
 from django.db import connection, models, transaction
+from django.utils import timezone
 from django.utils.module_loading import import_string
 
 logger = logging.getLogger(__name__)
@@ -41,6 +43,29 @@ USER_FIELDS = ("user", "owner", "created_by")
 
 class ImportErrorWithContext(Exception):
     pass
+
+
+@contextmanager
+def keep_timestamps(model, batch: list):
+    """bulk_create pondría la hora actual en los campos auto_now/auto_now_add (created_at, updated_at...) y se
+    perderían las fechas de apps-hub: mientras se escribe el lote, esos campos se guardan tal cual vienen, y solo
+    los que no vienen se rellenan con la hora actual."""
+    fields = [
+        f for f in model._meta.concrete_fields if getattr(f, "auto_now", False) or getattr(f, "auto_now_add", False)
+    ]
+    now = timezone.now()
+    for instance in batch:
+        for f in fields:
+            if getattr(instance, f.attname) is None:
+                setattr(instance, f.attname, now)
+    saved = [(f, f.auto_now, f.auto_now_add) for f in fields]
+    for f in fields:
+        f.auto_now = f.auto_now_add = False
+    try:
+        yield
+    finally:
+        for f, auto_now, auto_now_add in saved:
+            f.auto_now, f.auto_now_add = auto_now, auto_now_add
 
 
 class AppsHubImporter:
@@ -155,13 +180,14 @@ class AppsHubImporter:
         update_fields = [f.name for f in model._meta.concrete_fields if not f.primary_key]
         if model._meta.label_lower in self.ignore_conflicts:
             update_fields = []
-        model._default_manager.bulk_create(
-            batch,
-            update_conflicts=bool(update_fields),
-            unique_fields=[pk.name] if update_fields else None,
-            update_fields=update_fields or None,
-            ignore_conflicts=not update_fields,
-        )
+        with keep_timestamps(model, batch):
+            model._default_manager.bulk_create(
+                batch,
+                update_conflicts=bool(update_fields),
+                unique_fields=[pk.name] if update_fields else None,
+                update_fields=update_fields or None,
+                ignore_conflicts=not update_fields,
+            )
         for instance, data in m2m:
             for name, ids in data.items():
                 getattr(instance, name).set(ids)

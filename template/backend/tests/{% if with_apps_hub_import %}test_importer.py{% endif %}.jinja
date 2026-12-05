@@ -7,7 +7,11 @@ from {{ app_module }}.models import Profile
 
 SPEC = {"old_app.oldprofile": {"model": "{{ app_module }}.Profile", "rename": {"user": "sub"}}}
 DUMP = [
-    {"model": "old_app.oldprofile", "pk": 7, "fields": {"user": ["ana"], "name": "Ana", "obsolete": 1}},
+    {
+        "model": "old_app.oldprofile",
+        "pk": 7,
+        "fields": {"user": ["ana"], "name": "Ana", "obsolete": 1, "created_at": "2024-03-01T10:00:00Z"},
+    },
     {"model": "old_app.notimported", "pk": 1, "fields": {}},
 ]
 
@@ -28,6 +32,9 @@ def test_import_is_idempotent_and_maps_users(dump, tmp_path):
         call_command("import_from_apps_hub", str(dump), "--user-map", str(mapping))
     profile = Profile.objects.get()
     assert (profile.pk, profile.sub, profile.name) == (7, "sub-ana", "Ana")
+    # Las fechas auto_now_add se conservan (bulk_create las pondría a la hora actual)
+    assert profile.created_at.isoformat() == "2024-03-01T10:00:00+00:00"
+    assert Profile._meta.get_field("created_at").auto_now_add is True
     # La secuencia queda por encima de la clave importada.
     assert Profile.objects.create(sub="otro").pk > 7
 

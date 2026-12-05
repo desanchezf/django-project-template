@@ -84,7 +84,7 @@ TEMPLATES = [
 
 # --- Base de datos ----------------------------------------------------------------------------------------------
 DATABASES = {
-    "default": env.db("DATABASE_URL", default="postgres://postgres:postgres@localhost:5432/{{ app_module }}")
+    "default": env.db("DATABASE_URL", default="postgres://postgres:postgres@localhost:5432/{{ app_module }}"),
 }
 DATABASES["default"]["ENGINE"] = DATABASES["default"]["ENGINE"].replace(
     "django.db.backends.", "django_prometheus.db.backends."

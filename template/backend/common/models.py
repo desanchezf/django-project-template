@@ -8,7 +8,10 @@ class AbstractProfile(models.Model):
     email = models.EmailField("email", blank=True)
     name = models.CharField("nombre", max_length=255, blank=True)
     username = models.CharField("usuario", max_length=150, blank=True)
+    # Instrucciones personales para el asistente de IA de esta app (se suman al prompt de la app).
+    assistant_prompt = models.TextField("instrucciones para el asistente", blank=True)
     created_at = models.DateTimeField("alta", auto_now_add=True)
+    updated_at = models.DateTimeField("actualizado", auto_now=True)
     last_seen_at = models.DateTimeField("última visita", null=True, blank=True)
 
     class Meta:

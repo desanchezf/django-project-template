@@ -38,7 +38,7 @@ class ProfileSerializer(serializers.ModelSerializer):
     class Meta:
         model = profile_model()
         exclude = ["id"]
-        read_only_fields = ["sub", "email", "name", "username", "created_at", "last_seen_at"]
+        read_only_fields = ["sub", "email", "name", "username", "created_at", "updated_at", "last_seen_at"]
 
 
 class MeView(APIView):

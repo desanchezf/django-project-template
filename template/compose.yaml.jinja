@@ -41,12 +41,18 @@ services:
     <<: *backend
     command: ["celery", "-A", "config", "worker", "-l", "info", "--concurrency=${CELERY_CONCURRENCY:-2}"]
     healthcheck: {disable: true}
+    # Esperan a que el backend haya aplicado las migraciones (su healthcheck responde tras `migrate`).
+    depends_on:
+      backend: {condition: service_healthy}
 
   beat:
     <<: *backend
     command: ["celery", "-A", "config", "beat", "-l", "info", "--schedule=/tmp/celerybeat-schedule"]
     tmpfs: [/tmp]
     healthcheck: {disable: true}
+    # Esperan a que el backend haya aplicado las migraciones (su healthcheck responde tras `migrate`).
+    depends_on:
+      backend: {condition: service_healthy}
 {%- endif %}
 
   frontend:

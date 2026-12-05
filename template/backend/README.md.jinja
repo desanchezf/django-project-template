@@ -1,0 +1,30 @@
+# {{ app_title }} — backend
+
+Django + DRF generado desde [django-project-template](https://github.com/desanchezf/django-project-template).
+Para traer cambios de la plantilla, desde la raíz del repo: `copier update -a .copier-answers.backend.yml`.
+
+## Estructura
+
+| Ruta | Qué hay |
+|---|---|
+| `config/` | settings (todo por variables de entorno), URLs, WSGI{% if use_celery %}, Celery{% endif %} |
+| `common/` | lo transversal: OIDC (`auth.py`), `/health` (`health.py`), logs JSON (`logging.py`), puerto de LLM (`llm/`) |
+| `{{ app_module }}/` | el dominio de la app (modelos, API, admin) y su `Profile` local |
+| `tests/` | tests del contrato (salud, métricas, auth, LLM, logs) |
+
+## Desarrollo
+
+```sh
+uv sync
+DATABASE_URL=postgres://... uv run python manage.py migrate
+uv run pytest
+uvx ruff check . && uvx ruff format --check .
+```
+
+## Usuarios y LLM
+
+- El usuario es el `sub` del token OIDC (`request.user.sub`, un `common.auth.HubUser`). Los modelos del usuario
+  heredan de `common.models.OwnedModel` (`owner_sub`) y las vistas de `common.api.OwnerScopedViewSet`.
+- Las llamadas a modelos van por `common.llm` (`ask_json`, `get_llm().chat(...)`), que usa `AduanaAdapter`:
+  `POST {ADUANA_URL}/api/chat` con la clave de la app y el token del usuario en `X-User-Token`.
+  En tests: `common.llm.set_llm(FakeAdapter([...]))` o la fixture `fake_llm`.

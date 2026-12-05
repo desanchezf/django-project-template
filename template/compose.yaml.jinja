@@ -1,0 +1,99 @@
+# {{ app_title }}
+#
+#   Standalone (su propio Postgres y Redis, sin platform):
+#     COMPOSE_PROFILES=standalone HUB_NETWORK_EXTERNAL=false docker compose up -d --build
+#   Dentro del hub (Postgres, Redis, MinIO, Authentik y aduana de platform, en la red externa `hub`):
+#     docker compose up -d --build
+#
+# Los servicios `db` y `cache` solo existen con el perfil standalone; en el hub se usan `postgres` y `redis`
+# de platform (DATABASE_URL y REDIS_URL en .env).
+name: {{ app_name }}
+
+x-hardening: &hardening
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  restart: unless-stopped
+
+x-backend: &backend
+  <<: *hardening
+  build: ./backend
+  image: ${BACKEND_IMAGE:-{{ app_name }}-backend:dev}
+  env_file:
+    - path: .env
+      required: false
+  environment:
+    APP_NAME: {{ app_name }}
+    DATABASE_URL: ${DATABASE_URL:-postgres://{{ app_module }}:{{ app_module }}@db:5432/{{ app_module }}}
+    REDIS_URL: ${REDIS_URL:-redis://cache:6379/0}
+  networks: [default, hub]
+  depends_on:
+    db: {condition: service_healthy, required: false}
+    cache: {condition: service_healthy, required: false}
+
+services:
+  backend:
+    <<: *backend
+    ports: ["127.0.0.1:${BACKEND_PORT:-{{ backend_port }}}:8000"]
+    tmpfs: [/tmp]
+{%- if use_celery %}
+
+  worker:
+    <<: *backend
+    command: ["celery", "-A", "config", "worker", "-l", "info", "--concurrency=${CELERY_CONCURRENCY:-2}"]
+    healthcheck: {disable: true}
+
+  beat:
+    <<: *backend
+    command: ["celery", "-A", "config", "beat", "-l", "info", "--schedule=/tmp/celerybeat-schedule"]
+    tmpfs: [/tmp]
+    healthcheck: {disable: true}
+{%- endif %}
+
+  frontend:
+    <<: *hardening
+    build: ./frontend
+    image: ${FRONTEND_IMAGE:-{{ app_name }}-frontend:dev}
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      BACKEND_URL: http://backend:8000
+    ports: ["127.0.0.1:${FRONTEND_PORT:-{{ frontend_port }}}:8080"]
+    depends_on: [backend]
+
+  db:
+    <<: *hardening
+    profiles: [standalone]
+    image: postgres:16-alpine
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETGID, SETUID]
+    environment:
+      POSTGRES_USER: {{ app_module }}
+      POSTGRES_PASSWORD: {{ app_module }}
+      POSTGRES_DB: {{ app_module }}
+    volumes: [db_data:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U {{ app_module }} -d {{ app_module }}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  cache:
+    <<: *hardening
+    profiles: [standalone]
+    image: redis:7.4-alpine
+    cap_add: [SETGID, SETUID]
+    volumes: [cache_data:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+networks:
+  hub:
+    name: ${HUB_NETWORK:-hub}
+    external: ${HUB_NETWORK_EXTERNAL:-true}
+
+volumes:
+  db_data:
+  cache_data:

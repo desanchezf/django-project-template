@@ -1,0 +1,38 @@
+import json
+
+import pytest
+from django.core.management import CommandError, call_command
+
+from {{ app_module }}.models import Profile
+
+SPEC = {"old_app.oldprofile": {"model": "{{ app_module }}.Profile", "rename": {"user": "sub"}}}
+DUMP = [
+    {"model": "old_app.oldprofile", "pk": 7, "fields": {"user": ["david"], "name": "David", "obsolete": 1}},
+    {"model": "old_app.notimported", "pk": 1, "fields": {}},
+]
+
+
+@pytest.fixture
+def dump(tmp_path, settings, monkeypatch):
+    settings.APPS_HUB_IMPORT_SPEC = "tests.test_importer.SPEC"
+    path = tmp_path / "dump.json"
+    path.write_text(json.dumps(DUMP))
+    return path
+
+
+@pytest.mark.django_db(transaction=True)
+def test_import_is_idempotent_and_maps_users(dump, tmp_path):
+    mapping = tmp_path / "users.json"
+    mapping.write_text(json.dumps({"david": "sub-david"}))
+    for _ in range(2):
+        call_command("import_from_apps_hub", str(dump), "--user-map", str(mapping))
+    profile = Profile.objects.get()
+    assert (profile.pk, profile.sub, profile.name) == (7, "sub-david", "David")
+    # La secuencia queda por encima de la clave importada.
+    assert Profile.objects.create(sub="otro").pk > 7
+
+
+@pytest.mark.django_db(transaction=True)
+def test_import_fails_on_unmapped_user(dump):
+    with pytest.raises(CommandError, match="david"):
+        call_command("import_from_apps_hub", str(dump))

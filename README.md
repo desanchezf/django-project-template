@@ -1,137 +1,51 @@
 # django-project-template
 
-Plantilla Django lista para desarrollo local y despliegue en producción, con sesiones multi-usuario, Celery, Redis, PostgreSQL, Prometheus y Grafana.
+Plantilla [copier](https://copier.readthedocs.io) del backend de las apps del hub (Django 5.2, DRF, Jazzmin).
+Junto con [frontend-template](https://github.com/desanchezf/frontend-template) genera una app que cumple el contrato
+del hub.
 
-![Vista de la interfaz](static/index.png)
-
-## Stack
-
-| Pieza | Detalle |
-|-------|---------|
-| Python | 3.13 (Bookworm) |
-| Django | 5.2.17 + DRF + Jazzmin |
-| Tareas | Celery + django-celery-beat/results |
-| Datos | PostgreSQL 16 + Redis 7 |
-| Local | `runserver` en `:8000` (sin nginx ni WAF) |
-| Producción | Gunicorn + WhiteNoise + **nginx** |
-| Métricas | Prometheus + Grafana (en ambos profiles) |
-
-## Profiles (`local` | `production`)
-
-Solo hay **dos** profiles:
-
-| Profile | Incluye | No incluye |
-|---------|---------|------------|
-| `local` | postgres, redis, backend, celery, beat, prometheus, grafana | nginx, WAF |
-| `production` | lo mismo + **nginx** (puerto 80) | WAF |
-
-### Arranque local
-
-```bash
-cp .env.example .env
-# COMPOSE_PROFILES=local (ya viene en .env.example)
-docker compose --profile local up -d --build
+```sh
+# En la raíz del repo de la app (genera backend/, compose.yaml, hub.yaml, .env.example y el CI del backend)
+copier copy --trust gh:desanchezf/django-project-template .
+copier copy --trust gh:desanchezf/frontend-template .
+# Más adelante, para traer cambios de las plantillas:
+copier update -a .copier-answers.backend.yml
+copier update -a .copier-answers.frontend.yml
 ```
 
-O con `COMPOSE_PROFILES=local` en `.env`:
+Se aplica en la raíz del repo (no en `backend/`) porque GitHub solo lee los workflows de `.github/` en la raíz.
 
-```bash
-docker compose up -d --build
+## Variables
+
+| Variable | Para qué |
+|---|---|
+| `app_name` | nombre kebab-case (repo, imagen, base de datos) |
+| `app_title`, `app_description`, `icon` | admin y `hub.yaml` |
+| `app_module` | paquete Python del dominio (por defecto `app_name` con `_`) |
+| `theme`, `theme_mode` | paleta del design system y modo (admin y `hub.yaml`) |
+| `use_celery` | añade worker y beat de Celery |
+| `with_apps_hub_import` | añade `manage.py import_from_apps_hub` (migración de datos de apps-hub) |
+| `backend_port`, `frontend_port` | puertos en el host en modo standalone |
+
+## Contrato del hub que cumple lo generado
+
+- Configuración 100 % por entorno, con `.env.example` documentado.
+- `GET /health`: base de datos, Redis (si hay `REDIS_URL`) y aduana (si hay `ADUANA_URL`); 503 si alguna falla.
+  `GET /health/live` para el healthcheck del contenedor.
+- `GET /metrics` en formato Prometheus (django-prometheus y métricas de LLM).
+- Logs JSON a stdout (Django, Gunicorn y Celery), con `request_id` y `user_sub`.
+- Login OIDC (Authentik): la API valida el JWT con el JWKS del emisor; el usuario es el `sub` y cada app guarda su
+  `Profile` local. El admin entra con un cliente OIDC confidencial (grupo `hub-admins`) o con usuario local.
+- LLM solo a través de aduana: puerto `LLMPort` y adaptador `AduanaAdapter`, que reenvía el token del usuario.
+- `hub.yaml` con nombre, descripción, icono y tema.
+- `compose.yaml` con el perfil `standalone` (Postgres y Redis propios); sin él, la app usa la red `hub` de platform.
+
+## Desarrollo de la plantilla
+
+```sh
+copier copy --trust --defaults -d app_name=prueba -d use_celery=true -d with_apps_hub_import=true . /tmp/prueba
+cd /tmp/prueba/backend && uv sync && DATABASE_URL=postgres://... uv run pytest
 ```
 
-| URL | Servicio |
-|-----|----------|
-| http://localhost:8000/admin/ | Django Admin |
-| http://localhost:9090 | Prometheus |
-| http://localhost:3000 | Grafana (admin/admin) |
-
-### Arranque producción
-
-En `.env`:
-
-```env
-COMPOSE_PROFILES=production
-DJANGO_ENV=production
-DEBUG=0
-ENTRYPOINT_SCRIPT=entrypoint.prod.sh
-```
-
-```bash
-docker compose --profile production up -d --build
-```
-
-Entrada HTTP recomendada: http://localhost (nginx → backend).
-
-## Usuarios / sesiones simultáneas
-
-- Sesiones en Redis + DB (`cached_db`): varios usuarios a la vez.
-- En producción, Gunicorn con varios workers/threads (`GUNICORN_WORKERS`, `GUNICORN_THREADS`).
-- Pool de conexiones Postgres (`DB_CONN_MAX_AGE`).
-- Caché Redis compartida entre workers.
-
-## Local vs producción
-
-| | Local | Producción |
-|---|--------|------------|
-| Profile | `local` | `production` |
-| `DJANGO_ENV` | `local` | `production` |
-| `DEBUG` | `1` | `0` |
-| `ENTRYPOINT_SCRIPT` | `entrypoint.sh` | `entrypoint.prod.sh` |
-| HTTP | `:8000` directo | nginx `:80` → backend |
-| nginx / WAF | No | Solo nginx |
-
-## Dependencias
-
-`requirements.txt` con versiones **fijadas**. Sin Polars. ML opcional comentado.
-
-## Servicios
-
-| Servicio | Contenedor | Puerto | Profiles |
-|----------|------------|--------|----------|
-| backend | django-template-backend | 8000 | local, production |
-| postgres | django-template-postgres | 5432 | local, production |
-| redis | django-template-redis | 6379 | local, production |
-| celery | django-template-celery-worker | — | local, production |
-| celery-beat | django-template-celery-beat | — | local, production |
-| prometheus | django-template-prometheus | 9090 | local, production |
-| grafana | django-template-grafana | 3000 | local, production |
-| nginx | django-template-nginx | 80 | **solo production** |
-
-## Buenas prácticas Docker
-
-- Healthchecks y `depends_on` con `service_healthy`.
-- Red `app_net`, usuario no-root en la imagen, secrets vía `.env`.
-- Profiles: en local no se levanta nginx ni WAF.
-
-## Exportar datos (Admin)
-
-**django-import-export**: botón Export en `/admin/` (CSV, XLSX, JSON, …).
-
-## Postgres: «password authentication failed»
-
-```bash
-docker compose down -v
-docker compose --profile local up -d --build
-```
-
-## Actualizar desde el template
-
-```bash
-git remote add template https://github.com/TU-USUARIO/django-project-template.git
-git fetch template
-git merge template/main
-```
-
-## Estructura
-
-```
-├── docker-compose.yml      # profiles: local | production
-├── Dockerfile
-├── entrypoint.sh           # Local (runserver)
-├── entrypoint.prod.sh      # Prod (gunicorn)
-├── nginx/                  # Solo profile production
-├── prometheus/
-├── grafana/provisioning/
-├── .env.example
-└── requirements.txt
-```
+Las dependencias tienen un lockfile (`template/backend/uv.lock.jinja`): al cambiar `pyproject.toml.jinja`, genera
+una app, ejecuta `uv lock` y copia el `uv.lock` resultante (con `name = "{{ app_name }}"`).

@@ -1,0 +1,9 @@
+from common.models import AbstractProfile
+
+
+class Profile(AbstractProfile):
+    """Perfil local del usuario en {{ app_title }}. Añade aquí las preferencias propias de la app."""
+
+    class Meta:
+        verbose_name = "perfil"
+        verbose_name_plural = "perfiles"

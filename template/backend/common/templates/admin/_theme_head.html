@@ -1,0 +1,6 @@
+{% load static %}
+<script>
+  document.documentElement.dataset.palette = "{{ hub_theme_palette|escapejs }}";
+  document.documentElement.dataset.mode = "{{ hub_theme_mode|escapejs }}";
+</script>
+<link rel="stylesheet" href="{% static 'common/admin/themes.css' %}">

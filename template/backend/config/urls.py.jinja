@@ -1,0 +1,20 @@
+from django.conf import settings
+from django.contrib import admin
+from django.urls import include, path
+
+from common import views as common_views
+
+urlpatterns = [
+    path("health", common_views.health, name="health"),
+    path("health/live", common_views.live, name="health-live"),
+    path("", include("django_prometheus.urls")),  # GET /metrics
+    path("admin/", admin.site.urls),
+    path("oidc/", include("mozilla_django_oidc.urls")),
+    path("api/me/", common_views.MeView.as_view(), name="me"),
+    path("api/", include("{{ app_module }}.urls")),
+]
+
+if settings.DEBUG and not settings.S3_BUCKET:
+    from django.conf.urls.static import static
+
+    urlpatterns += static(settings.MEDIA_URL, document_root=settings.MEDIA_ROOT)

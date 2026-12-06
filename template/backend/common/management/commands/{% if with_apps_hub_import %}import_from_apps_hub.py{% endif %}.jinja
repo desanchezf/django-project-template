@@ -1,0 +1,96 @@
+"""python manage.py import_from_apps_hub <ruta_al_json> [--user-map mapa.json] [--manifest MANIFEST.md]
+
+Importa una exportación `dumpdata` de apps-hub. Idempotente (upsert por clave primaria).
+
+Mapeo de usuarios (username de apps-hub -> sub de OIDC), por orden de prioridad:
+  --user-map fichero.json  ({"ana": "a1b2...", ...})
+  APPS_HUB_USER_MAP        ("ana=a1b2...,demo=c3d4...")
+  --default-sub SUB        (todos los usuarios sin mapeo pasan a ser este)
+"""
+
+import json
+import os
+import re
+import time
+
+from django.apps import apps
+from django.conf import settings
+from django.core.management.base import BaseCommand, CommandError
+from django.utils.module_loading import import_string
+
+from common.importer import AppsHubImporter, ImportErrorWithContext
+
+
+def load_user_map(path: str | None) -> dict[str, str]:
+    if path:
+        with open(path) as fh:
+            return json.load(fh)
+    raw = os.environ.get("APPS_HUB_USER_MAP", "")
+    return dict(item.split("=", 1) for item in raw.split(",") if "=" in item)
+
+
+def manifest_counts(path: str) -> dict[str, int]:
+    """Columna «JSON» de la tabla «Filas por modelo» del MANIFEST.md de la copia (Fase 1)."""
+    counts = {}
+    row = re.compile(r"^\| `([\w.]+)` \| `[\w]+` \| [\d—]+ \| (\d+) \|$")
+    with open(path) as fh:
+        for line in fh:
+            if m := row.match(line.strip()):
+                counts[m.group(1).lower()] = int(m.group(2))
+    return counts
+
+
+class Command(BaseCommand):
+    help = "Importa la exportación JSON de apps-hub (dumpdata) traduciendo el usuario a owner_sub."
+
+    def add_arguments(self, parser):
+        parser.add_argument("path", help="JSON de dumpdata (p. ej. dumpdata/gym_tracker.json)")
+        parser.add_argument("--user-map", help="JSON {username: sub}")
+        parser.add_argument("--default-sub", help="sub para los usuarios sin mapeo")
+        parser.add_argument("--media-root", help="carpeta con los ficheros de media de apps-hub (se copian al storage)")
+        parser.add_argument("--manifest", help="MANIFEST.md de la copia, para comparar el número de filas")
+        parser.add_argument("--batch-size", type=int, default=2000)
+
+    def handle(self, *args, **opts):
+        spec = import_string(settings.APPS_HUB_IMPORT_SPEC)
+        importer = AppsHubImporter(
+            spec,
+            load_user_map(opts["user_map"]),
+            default_sub=opts["default_sub"],
+            batch_size=opts["batch_size"],
+            media_root=opts["media_root"],
+            stdout=self.stdout,
+        )
+        started = time.monotonic()
+        self.stdout.write(f"Importando {opts['path']}")
+        try:
+            importer.run(opts["path"])
+        except ImportErrorWithContext as exc:
+            raise CommandError(f"{exc}. Usuarios sin mapeo: {dict(importer.unmapped_users)}") from exc
+        self.stdout.write(self.style.SUCCESS(f"Hecho en {time.monotonic() - started:.0f} s"))
+        for label, n in sorted(importer.imported.items()):
+            self.stdout.write(f"  {label}: {n}")
+        if importer.skipped:
+            self.stdout.write(f"Sin destino (no se importan): {dict(importer.skipped)}")
+        if importer.dropped_fields:
+            self.stdout.write(f"Campos de apps-hub que ya no existen (se descartan): {sorted(importer.dropped_fields)}")
+        if importer.files_copied:
+            self.stdout.write(f"Ficheros copiados al storage: {importer.files_copied}")
+        if opts["manifest"]:
+            self.compare(spec, manifest_counts(opts["manifest"]))
+
+    def compare(self, spec: dict, expected: dict[str, int]) -> None:
+        self.stdout.write("\nComparación con el MANIFEST (filas en la tabla nueva / filas en apps-hub):")
+        bad = 0
+        for old_label, rule in spec.items():
+            if old_label.lower() not in expected:
+                continue
+            model = apps.get_model(rule["model"])
+            got, want = model._default_manager.count(), expected[old_label.lower()]
+            ok = got == want
+            bad += not ok
+            mark = self.style.SUCCESS("OK") if ok else self.style.ERROR("DIFERENTE")
+            self.stdout.write(f"  {mark} {old_label} -> {model._meta.label}: {got} / {want}")
+        if bad:
+            raise CommandError(f"{bad} modelos no cuadran con el MANIFEST")
+        self.stdout.write(self.style.SUCCESS("Todos los modelos cuadran con el MANIFEST"))

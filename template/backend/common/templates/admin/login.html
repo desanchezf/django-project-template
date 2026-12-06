@@ -1,0 +1,13 @@
+{% extends "admin/login.html" %}
+{% block extrahead %}{{ block.super }}{% include "admin/_theme_head.html" %}<link rel="stylesheet" href="{% load static %}{% static 'common/admin/admin.css' %}">{% endblock %}
+{% block content %}
+    {% if admin_oidc_enabled %}
+        <div class="d-grid mb-3">
+            <a class="btn btn-primary" href="{% url 'oidc_authentication_init' %}?next={{ next|default:'/admin/'|urlencode }}">
+                <i class="fas fa-key"></i> Entrar con la cuenta del hub
+            </a>
+        </div>
+        <p class="text-center text-muted small">o con usuario local</p>
+    {% endif %}
+    {{ block.super }}
+{% endblock %}

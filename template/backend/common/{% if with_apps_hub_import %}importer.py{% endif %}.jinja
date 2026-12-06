@@ -1,0 +1,226 @@
+"""Importación idempotente de una exportación `dumpdata` de apps-hub (Fase 1 de la migración).
+
+El JSON se lee en streaming (ijson): `betting_tracker.json` pesa varios GB. Cada objeto se traduce según la
+especificación de la app (`settings.APPS_HUB_IMPORT_SPEC`):
+
+    SPEC = {
+        "betting_tracker.bet": {                       # modelo en apps-hub (app_label.modelname, minúsculas)
+            "model": "betting_tracker.Bet",            # modelo aquí
+            "rename": {"user": "owner_sub"},           # campos renombrados (user -> owner_sub por defecto)
+            "drop": ["campo_que_ya_no_existe"],
+            "transform": "modulo.funcion",             # opcional: fields -> fields
+            "on_conflict": "ignore",                   # opcional: no actualizar filas ya importadas (append-only)
+        },
+        ...
+    }
+
+El campo de usuario (una clave natural ["username"] en el JSON) se traduce a `sub` con el mapeo de usuarios.
+Se conservan las claves primarias de apps-hub, así las relaciones entre filas siguen valiendo, y se hace upsert
+por clave primaria: repetir la importación deja la base de datos igual. En tablas append-only (un trigger rechaza
+UPDATE) se usa `"on_conflict": "ignore"`: la fila que ya existe se deja como está.
+"""
+
+import json
+import logging
+from collections import Counter
+from collections.abc import Iterator
+from contextlib import contextmanager
+
+import ijson
+from django.apps import apps
+from django.core import serializers
+from django.core.files import File
+from django.core.files.storage import default_storage
+from django.core.management.color import no_style
+from django.db import connection, models, reset_queries, transaction
+from django.utils import timezone
+from django.utils.module_loading import import_string
+
+logger = logging.getLogger(__name__)
+
+USER_FIELDS = ("user", "owner", "created_by")
+
+
+class ImportErrorWithContext(Exception):
+    pass
+
+
+@contextmanager
+def keep_timestamps(model, batch: list):
+    """bulk_create pondría la hora actual en los campos auto_now/auto_now_add (created_at, updated_at...) y se
+    perderían las fechas de apps-hub: mientras se escribe el lote, esos campos se guardan tal cual vienen, y solo
+    los que no vienen se rellenan con la hora actual."""
+    fields = [
+        f for f in model._meta.concrete_fields if getattr(f, "auto_now", False) or getattr(f, "auto_now_add", False)
+    ]
+    now = timezone.now()
+    for instance in batch:
+        for f in fields:
+            if getattr(instance, f.attname) is None:
+                setattr(instance, f.attname, now)
+    saved = [(f, f.auto_now, f.auto_now_add) for f in fields]
+    for f in fields:
+        f.auto_now = f.auto_now_add = False
+    try:
+        yield
+    finally:
+        for f, auto_now, auto_now_add in saved:
+            f.auto_now, f.auto_now_add = auto_now, auto_now_add
+
+
+class AppsHubImporter:
+    def __init__(
+        self,
+        spec: dict,
+        user_map: dict[str, str],
+        *,
+        default_sub: str | None = None,
+        batch_size: int = 2000,
+        max_batch_bytes: int = 64 * 1024 * 1024,
+        media_root: str | None = None,
+        stdout=None,
+    ):
+        self.spec = {k.lower(): v for k, v in spec.items()}
+        self.ignore_conflicts = {
+            apps.get_model(rule["model"])._meta.label_lower
+            for rule in self.spec.values()
+            if rule.get("on_conflict") == "ignore"
+        }
+        self.user_map = user_map
+        self.default_sub = default_sub
+        self.batch_size = batch_size
+        # Además de por filas, el lote se vacía por tamaño: una sola sentencia de PostgreSQL no puede pasar de 1 GB
+        # (2000 filas de payloads crudos de varios cientos de KB sí lo pasan).
+        self.max_batch_bytes = max_batch_bytes
+        self.media_root = media_root
+        self.stdout = stdout
+        self.imported: Counter = Counter()
+        self.skipped: Counter = Counter()
+        self.unmapped_users: Counter = Counter()
+        self.dropped_fields: Counter = Counter()
+        self.files_copied = 0
+
+    # --- traducción -------------------------------------------------------------------------------------------
+    def _sub_for(self, value) -> str:
+        username = value[0] if isinstance(value, list) else value
+        username = str(username)
+        sub = self.user_map.get(username) or self.default_sub
+        if not sub:
+            self.unmapped_users[username] += 1
+            raise ImportErrorWithContext(f"Usuario de apps-hub sin mapeo a sub: {username!r}")
+        return sub
+
+    def translate(self, obj: dict) -> dict | None:
+        old_label = obj["model"].lower()
+        rule = self.spec.get(old_label)
+        if rule is None:
+            self.skipped[old_label] += 1
+            return None
+        model = apps.get_model(rule["model"])
+        rename = {**{f: "owner_sub" for f in USER_FIELDS}, **rule.get("rename", {})}
+        drop = set(rule.get("drop", []))
+        model_fields = {f.name: f for f in model._meta.get_fields()}
+        fields = {}
+        for name, value in obj["fields"].items():
+            if name in drop:
+                continue
+            new_name = rename.get(name, name)
+            if new_name not in model_fields:
+                self.dropped_fields[f"{old_label}.{name}"] += 1
+                continue
+            field = model_fields[new_name]
+            if name in USER_FIELDS or (name in rename and new_name in ("owner_sub", "sub")):
+                value = self._sub_for(value) if value is not None else None
+            elif isinstance(field, models.ManyToManyField) and field.related_model._meta.label_lower == "core.user":
+                continue
+            fields[new_name] = value
+        if transform := rule.get("transform"):
+            fields = import_string(transform)(fields, obj)
+        return {"model": model._meta.label_lower, "pk": obj.get("pk"), "fields": fields}
+
+    # --- lectura y escritura ----------------------------------------------------------------------------------
+    def iter_objects(self, path: str) -> Iterator[dict]:
+        with open(path, "rb") as fh:
+            yield from ijson.items(fh, "item", use_float=True)
+
+    @staticmethod
+    def _approx_size(instance) -> int:
+        size = 0
+        for field in instance._meta.concrete_fields:
+            value = getattr(instance, field.attname)
+            if isinstance(value, (str, bytes)):
+                size += len(value)
+            elif isinstance(value, (dict, list)):
+                size += len(json.dumps(value, default=str))
+            else:
+                size += 16
+        return size
+
+    def _copy_files(self, instance) -> None:
+        if not self.media_root:
+            return
+        import os
+
+        for field in instance._meta.concrete_fields:
+            if isinstance(field, models.FileField):
+                name = getattr(instance, field.attname)
+                name = getattr(name, "name", name)
+                if not name or default_storage.exists(name):
+                    continue
+                source = os.path.join(self.media_root, name)
+                if os.path.exists(source):
+                    with open(source, "rb") as fh:
+                        default_storage.save(name, File(fh))
+                    self.files_copied += 1
+
+    def _flush(self, model, batch: list, m2m: list) -> None:
+        if not batch:
+            return
+        pk = model._meta.pk
+        update_fields = [f.name for f in model._meta.concrete_fields if not f.primary_key]
+        if model._meta.label_lower in self.ignore_conflicts:
+            update_fields = []
+        with keep_timestamps(model, batch):
+            model._default_manager.bulk_create(
+                batch,
+                update_conflicts=bool(update_fields),
+                unique_fields=[pk.name] if update_fields else None,
+                update_fields=update_fields or None,
+                ignore_conflicts=not update_fields,
+            )
+        for instance, data in m2m:
+            for name, ids in data.items():
+                getattr(instance, name).set(ids)
+        self.imported[model._meta.label] += len(batch)
+        # Con DEBUG=1 (standalone) Django guarda cada consulta en connection.queries: millones de filas son GB de RAM.
+        reset_queries()
+
+    def run(self, path: str) -> None:
+        translated = (t for t in (self.translate(o) for o in self.iter_objects(path)) if t is not None)
+        current_model, batch, m2m, batch_bytes = None, [], [], 0
+        with transaction.atomic():
+            for deserialized in serializers.deserialize("python", translated, handle_forward_references=True):
+                instance = deserialized.object
+                model = type(instance)
+                size = self._approx_size(instance)
+                full = len(batch) >= self.batch_size or (batch and batch_bytes + size > self.max_batch_bytes)
+                if model is not current_model or full:
+                    self._flush(current_model, batch, m2m)
+                    batch, m2m, batch_bytes = [], [], 0
+                    if model is not current_model and self.stdout:
+                        self.stdout.write(f"  {model._meta.label}…")
+                    current_model = model
+                self._copy_files(instance)
+                batch.append(instance)
+                batch_bytes += size
+                if deserialized.m2m_data:
+                    m2m.append((instance, deserialized.m2m_data))
+            self._flush(current_model, batch, m2m)
+            self.reset_sequences()
+
+    def reset_sequences(self) -> None:
+        touched = [apps.get_model(label) for label in self.imported]
+        sql = connection.ops.sequence_reset_sql(no_style(), touched)
+        with connection.cursor() as cursor:
+            for statement in sql:
+                cursor.execute(statement)

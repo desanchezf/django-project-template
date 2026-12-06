@@ -1,0 +1,55 @@
+/* Admin (Jazzmin) con el design system del hub.
+   Los colores salen de themes.css según <html data-palette data-mode> (HUB_THEME_PALETTE / HUB_THEME_MODE).
+   Reglas tomadas del tema "Gunmetal" de apps-hub (design-system/admin/jazzmin-gunmetal.css). */
+@import url("https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap");
+
+body, .main-sidebar, .content-wrapper, .main-header, .card, .btn, .form-control, .table {
+  font-family: "Space Grotesk", system-ui, sans-serif !important;
+}
+code, pre, .readonly, td.field-id, .vTextField[name$="_id"] { font-family: "JetBrains Mono", ui-monospace, monospace !important; }
+
+/* Canvas */
+body, .content-wrapper, .wrapper { background: var(--bg) !important; color: var(--ink) !important; }
+.content-header h1, h1, h2, h3, h4 { color: var(--ink) !important; font-weight: 600; letter-spacing: -0.01em; }
+.text-muted, .help, .helptext, small { color: var(--ink-muted) !important; }
+a { color: var(--link); } a:hover { color: var(--ink); }
+
+/* Top bar + sidebar */
+.main-header.navbar { background: var(--surface) !important; border-bottom: 1px solid var(--line) !important; }
+.main-header .nav-link, .main-header .navbar-nav .nav-link { color: var(--ink-muted) !important; }
+.main-sidebar, .main-sidebar .brand-link { background: var(--bg) !important; border-right: 1px solid var(--line); }
+.brand-link { border-bottom: 1px solid var(--line) !important; }
+.brand-link .brand-text { color: var(--ink) !important; font-weight: 700 !important; letter-spacing: .02em; }
+.nav-sidebar .nav-link { color: var(--ink-muted) !important; border-radius: 6px !important; }
+.nav-sidebar .nav-link:hover { background: var(--surface-2) !important; color: var(--ink) !important; }
+.nav-sidebar .nav-link.active, .nav-sidebar > .nav-item > .nav-link.active {
+  background: var(--primary-soft) !important; color: var(--on-primary-soft) !important; box-shadow: none !important;
+}
+.nav-header { color: var(--ink-muted) !important; font-size: 11px !important; letter-spacing: .12em; text-transform: uppercase; }
+
+/* Cards, tables, forms */
+.card, .card-body, .inline-group, .module { background: var(--surface) !important; border: 1px solid var(--line) !important; border-radius: 6px !important; box-shadow: none !important; }
+.card-header { background: transparent !important; border-bottom: 1px solid var(--line) !important; }
+.table, .table td, .table th { color: var(--ink) !important; border-color: var(--line) !important; }
+.table thead th, #result_list thead th { background: var(--surface-2) !important; color: var(--ink-muted) !important; font-weight: 600; text-transform: uppercase; font-size: 12px; letter-spacing: .06em; }
+.table-striped tbody tr:nth-of-type(odd) { background: transparent !important; }
+.table-hover tbody tr:hover { background: var(--surface-2) !important; }
+.form-control, .select2-container .select2-selection, input, select, textarea {
+  background: var(--bg) !important; color: var(--ink) !important; border: 1px solid var(--line-strong) !important; border-radius: 6px !important;
+}
+.form-control:focus, input:focus, select:focus, textarea:focus, .btn:focus {
+  outline: 2px solid var(--focus) !important; outline-offset: 2px; box-shadow: none !important;
+}
+
+/* Buttons */
+.btn { border-radius: 6px !important; font-weight: 600 !important; }
+.btn-primary, .btn-info, input[type=submit].default { background: var(--primary) !important; border-color: var(--primary) !important; color: var(--on-primary) !important; }
+.btn-secondary, .btn-default, .btn-outline-secondary { background: transparent !important; border: 1px solid var(--line-strong) !important; color: var(--ink) !important; }
+.btn-success { background: var(--positive) !important; border-color: var(--positive) !important; color: var(--bg) !important; }
+.btn-danger, .deletelink { background: var(--negative) !important; border-color: var(--negative) !important; color: var(--bg) !important; }
+
+/* Messages + badges */
+.alert-success { background: var(--positive-soft) !important; color: var(--positive) !important; border: 0 !important; }
+.alert-danger, .errornote, .errorlist { background: var(--negative-soft) !important; color: var(--negative) !important; border: 0 !important; }
+.alert-warning { background: var(--surface-2) !important; color: var(--warning) !important; border: 0 !important; }
+.badge-info, .badge-primary { background: var(--primary) !important; color: var(--on-primary) !important; }

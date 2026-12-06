@@ -1,0 +1,55 @@
+[project]
+name = "{{ app_name }}"
+version = "0.1.0"
+description = "{{ app_description }}"
+requires-python = ">=3.14"
+dependencies = [
+    "Django==5.2.17",
+    "djangorestframework==3.16.1",
+    "django-cors-headers==4.7.0",
+    "django-environ==0.12.0",
+    "django-jazzmin==3.0.5",
+    "django-import-export==4.3.7",
+    "django-prometheus==2.3.1",
+    "django-redis==5.4.0",
+    "django-storages[s3]>=1.14.6",
+    "mozilla-django-oidc>=4.0.1",
+    "PyJWT[crypto]>=2.10.1",
+    "gunicorn==23.0.0",
+    "whitenoise==6.9.0",
+    "psycopg[binary]>=3.2.10",
+    "redis==5.2.1",
+    "requests==2.32.5",
+    # Tareas en segundo plano (solo se usan con use_celery; se instalan siempre para no partir el lockfile).
+    "celery==5.5.3",
+    "django-celery-beat==2.8.1",
+    # Importación de los JSON de apps-hub sin cargarlos en memoria.
+    "ijson>=3.3.0",
+]
+
+[dependency-groups]
+dev = [
+    "pytest>=8.4",
+    "pytest-django>=4.11",
+    "responses>=0.25",
+    "ruff>=0.12",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings"
+python_files = ["test_*.py"]
+addopts = "-q --strict-markers"
+filterwarnings = ["ignore::DeprecationWarning:celery.*", "ignore:No directory at:UserWarning"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py314"
+extend-exclude = ["*/migrations/*"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "DJ"]
+# DJ001: CharField null; DJ012: orden de métodos del modelo (el código portado de apps-hub no lo sigue)
+ignore = ["DJ001", "DJ012"]

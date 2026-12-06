@@ -1,0 +1,92 @@
+_subdirectory: template
+_answers_file: .copier-answers.backend.yml
+_min_copier_version: "9.4"
+_templates_suffix: .jinja
+# Ficheros que la app hace suyos después de generarlos: `copier update` no los vuelve a escribir.
+_skip_if_exists:
+  - backend/uv.lock
+  - .env.example
+  - hub.yaml
+
+app_name:
+  type: str
+  help: Nombre de la app en kebab-case (repo, imagen Docker, base de datos)
+  validator: >-
+    {% if not (app_name | regex_search('^[a-z][a-z0-9-]*[a-z0-9]$')) %}
+    Usa minúsculas, dígitos y guiones (p. ej. gym-tracker)
+    {% endif %}
+
+app_title:
+  type: str
+  help: Título visible (admin, hub.yaml)
+  default: "{{ app_name | replace('-', ' ') | title }}"
+
+app_description:
+  type: str
+  help: Descripción corta para hub.yaml
+  default: "{{ app_title }}"
+
+app_module:
+  type: str
+  help: Paquete Python del dominio de la app
+  default: "{{ app_name | replace('-', '_') }}"
+  validator: >-
+    {% if not (app_module | regex_search('^[a-z][a-z0-9_]*$')) %}
+    Debe ser un identificador Python en minúsculas
+    {% endif %}
+
+icon:
+  type: str
+  help: Icono Font Awesome (admin y hub.yaml)
+  default: fas fa-cube
+
+theme:
+  type: str
+  help: Paleta del design system (la misma lista que frontend-template)
+  default: base
+  choices:
+    - base
+    - lava
+    - tablero
+    - taller
+    - discos
+    - libro-mayor
+    - sello
+    - atelier
+    - matchday
+    - pitlane
+    - bullion
+    - evergreen
+    - gunmetal
+    - golden-twilight
+    - crimson-hues
+    - deep-sea
+    - ocean-breeze
+    - terracotta
+    - sunset-graphite
+
+theme_mode:
+  type: str
+  help: Modo por defecto de la paleta
+  default: dark
+  choices: [light, dark]
+
+use_celery:
+  type: bool
+  help: ¿Tareas en segundo plano con Celery (worker + beat)?
+  default: false
+
+with_apps_hub_import:
+  type: bool
+  help: ¿Incluir el comando import_from_apps_hub (migración de datos desde apps-hub)?
+  default: false
+
+backend_port:
+  type: int
+  help: Puerto del backend en el host (modo standalone)
+  default: 8000
+
+frontend_port:
+  type: int
+  help: Puerto del frontend en el host (modo standalone)
+  default: 5173

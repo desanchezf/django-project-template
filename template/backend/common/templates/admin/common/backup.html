@@ -3,7 +3,7 @@
 {% block content %}
 <div class="card card-body">
   <h2>Copia de seguridad</h2>
-  <p>La base de datos y los ficheros de la app, cifrados con age y en partes de 45 MB, se suben a
+  <p>La base de datos y los ficheros de la app, cifrados con age y en partes de 20 MB, se suben a
      <code>{{ repo|default:"(DATA_BACKUP_REPO sin configurar)" }}</code>, carpeta <code>{{ folder }}</code>.
      {% if cron %}Programada: <code>{{ cron }}</code>.{% else %}No está programada (<code>DATA_BACKUP_CRON</code>).{% endif %}</p>
   {% if not configured %}

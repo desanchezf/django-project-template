@@ -40,7 +40,7 @@ Se aplica en la raíz del repo (no en `backend/`) porque GitHub solo lee los wor
 - `hub.yaml` con nombre, descripción, icono y tema.
 - `compose.yaml` con el perfil `standalone` (Postgres y Redis propios); sin él, la app usa la red `hub` de platform.
 - Copia de seguridad propia al repo data-backup (`common/backup.py`): `pg_dump` y ficheros, cifrados con age y en
-  partes de 45 MB, desde `/admin/backup/`, con `manage.py backup_to_data_backup` o programada (`DATA_BACKUP_CRON`).
+  partes de 20 MB, desde `/admin/backup/`, con `manage.py backup_to_data_backup` o programada (`DATA_BACKUP_CRON`).
   Variables `DATA_BACKUP_*`, documentadas en el módulo.
 
 ## Desarrollo de la plantilla

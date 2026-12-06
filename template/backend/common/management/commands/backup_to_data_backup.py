@@ -10,7 +10,7 @@ from common import backup
 
 
 class Command(BaseCommand):
-    help = "Copia de seguridad de la app al repo data-backup (cifrada con age y en partes de 45 MB)."
+    help = "Copia de seguridad de la app al repo data-backup (cifrada con age y en partes de 20 MB)."
 
     def add_arguments(self, parser):
         parser.add_argument("--no-upload", action="store_true", help="no subirla a GitHub")

@@ -5,7 +5,7 @@ Qué se copia:
   - los ficheros: MEDIA_ROOT y, si el storage es S3 (MinIO), los objetos del bucket (`media.tar`, `storage.tar`).
 
 Cada fichero se cifra con age para las claves públicas de `recipients.txt` del repo (o DATA_BACKUP_RECIPIENTS) y se
-trocea en partes de 45 MB (`<nombre>.age.part-aaa`...). MANIFEST.tsv y SHA256SUMS van al lado, así que
+trocea en partes de 20 MB (`<nombre>.age.part-aaa`...). MANIFEST.tsv y SHA256SUMS van al lado, así que
 `data-backup/bin/restore.sh` restaura igual una copia hecha aquí o con `bin/backup.sh`. Nada sin cifrar sale de la
 máquina. La subida usa la API de Git de GitHub (blobs, árbol y commit): no hace falta git en la imagen.
 
@@ -39,7 +39,9 @@ from django.utils import timezone
 
 logger = logging.getLogger(__name__)
 
-PART_SIZE = 45 * 1024 * 1024
+# Partes de 20 MB: la API de blobs de GitHub rechaza (con un 401 engañoso) las peticiones de unos 45 MB, aunque el
+# límite de un fichero en un repo sea 50 MB. bin/store.sh, que sube con git push, usa 45 MB.
+PART_SIZE = int(os.environ.get("DATA_BACKUP_PART_MB", "20")) * 1024 * 1024
 API = "https://api.github.com"
 STATUS_KEY = "data-backup:last"
 

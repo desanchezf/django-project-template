@@ -184,7 +184,7 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = "/media/"
 MEDIA_ROOT = Path(env("MEDIA_ROOT", default=str(BASE_DIR / "media")))
 S3_BUCKET = env("S3_BUCKET", default="")
-# jazzmin pide {% static 'vendor/bootswatch' %} (una carpeta, no está en el manifest): sin esto el admin da 500 en
+# jazzmin pide el estático 'vendor/bootswatch' (una carpeta, no está en el manifest): sin esto el admin da 500 en
 # producción. Lo que no esté en el manifest se sirve sin hash.
 WHITENOISE_MANIFEST_STRICT = False
 STORAGES = {

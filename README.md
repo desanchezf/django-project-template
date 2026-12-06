@@ -24,7 +24,7 @@ Se aplica en la raíz del repo (no en `backend/`) porque GitHub solo lee los wor
 | `app_module` | paquete Python del dominio (por defecto `app_name` con `_`) |
 | `theme`, `theme_mode` | paleta del design system y modo (admin y `hub.yaml`) |
 | `use_celery` | añade worker y beat de Celery |
-| `with_apps_hub_import` | añade `manage.py import_from_apps_hub` (migración de datos de apps-hub) |
+| `with_apps_hub_import` | añade `manage.py import_from_apps_hub` e `import_data` (migración de datos de apps-hub; `DUMPS`, `MEDIA_DIRS` y `SPEC` en `<app>/apps_hub_import.py`) |
 | `backend_port`, `frontend_port` | puertos en el host en modo standalone |
 
 ## Contrato del hub que cumple lo generado
@@ -39,6 +39,9 @@ Se aplica en la raíz del repo (no en `backend/`) porque GitHub solo lee los wor
 - LLM solo a través de aduana: puerto `LLMPort` y adaptador `AduanaAdapter`, que reenvía el token del usuario.
 - `hub.yaml` con nombre, descripción, icono y tema.
 - `compose.yaml` con el perfil `standalone` (Postgres y Redis propios); sin él, la app usa la red `hub` de platform.
+- Copia de seguridad propia al repo data-backup (`common/backup.py`): `pg_dump` y ficheros, cifrados con age y en
+  partes de 45 MB, desde `/admin/backup/`, con `manage.py backup_to_data_backup` o programada (`DATA_BACKUP_CRON`).
+  Variables `DATA_BACKUP_*`, documentadas en el módulo.
 
 ## Desarrollo de la plantilla
 

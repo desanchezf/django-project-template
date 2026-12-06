@@ -1,0 +1,96 @@
+"""python manage.py import_data <copia> [--user-map mapa.json] [--default-sub SUB]
+
+Importa en un solo paso los datos de esta app desde una copia de seguridad de apps-hub, la carpeta que tiene
+`dumpdata/`, `media/` y `MANIFEST.md` (p. ej. apps-hub-backups/20261205-162509):
+
+1. Descomprime `media/*.tgz` en una carpeta temporal.
+2. Copia a MEDIA_ROOT las carpetas de `MEDIA_DIRS` (ficheros que la app lee por ruta, como los modelos entrenados).
+3. Importa cada JSON de `DUMPS` con `import_from_apps_hub`: los ficheros de los FileField pasan al storage y, al
+   final, se comparan las filas con el MANIFEST.
+
+`DUMPS` y `MEDIA_DIRS` están en el módulo de la especificación (`settings.APPS_HUB_IMPORT_SPEC`). Idempotente: se
+puede repetir, por ejemplo al cambiar el mapeo de usuarios por los `sub` reales de Authentik.
+
+Mapeo de usuarios: --user-map; si no, `user-map.json` en la copia o en su carpeta padre; si no, APPS_HUB_USER_MAP.
+"""
+
+import shutil
+import tarfile
+import tempfile
+from importlib import import_module
+from pathlib import Path
+
+from django.conf import settings
+from django.core.management import call_command
+from django.core.management.base import BaseCommand, CommandError
+
+
+def import_plan() -> tuple[list[str], list[str]]:
+    module = import_module(settings.APPS_HUB_IMPORT_SPEC.rsplit(".", 1)[0])
+    return list(module.DUMPS), list(getattr(module, "MEDIA_DIRS", ()))
+
+
+def find_user_map(backup: Path, explicit: str | None) -> str | None:
+    if explicit:
+        return explicit
+    for candidate in (backup / "user-map.json", backup.parent / "user-map.json"):
+        if candidate.is_file():
+            return str(candidate)
+    return None
+
+
+class Command(BaseCommand):
+    help = "Importa los datos de esta app desde una copia de apps-hub (JSON, ficheros y comprobación con el MANIFEST)."
+
+    def add_arguments(self, parser):
+        parser.add_argument("backup", help="carpeta de la copia de apps-hub (con dumpdata/, media/ y MANIFEST.md)")
+        parser.add_argument("--user-map", help="JSON {username: sub}")
+        parser.add_argument("--default-sub", help="sub para los usuarios sin mapeo")
+        parser.add_argument("--batch-size", type=int, default=2000)
+
+    def handle(self, *args, **opts):
+        backup = Path(opts["backup"])
+        dumps, media_dirs = import_plan()
+        missing = [name for name in dumps if not (backup / "dumpdata" / name).is_file()]
+        if missing:
+            raise CommandError(f"No es una copia de apps-hub válida: faltan {missing} en {backup / 'dumpdata'}")
+        user_map = find_user_map(backup, opts["user_map"])
+        self.stdout.write(f"Mapa de usuarios: {user_map or 'APPS_HUB_USER_MAP / --default-sub'}")
+        manifest = backup / "MANIFEST.md"
+
+        with tempfile.TemporaryDirectory(prefix="apps-hub-media-") as tmp:
+            media = Path(tmp)
+            self.extract_media(backup / "media", media)
+            self.copy_media_dirs(media, media_dirs)
+            for index, name in enumerate(dumps):
+                last = index == len(dumps) - 1
+                call_command(
+                    "import_from_apps_hub",
+                    str(backup / "dumpdata" / name),
+                    user_map=user_map,
+                    default_sub=opts["default_sub"],
+                    media_root=str(media),
+                    # Con varios JSON, la comparación solo cuadra cuando ya están todos importados.
+                    manifest=str(manifest) if last and manifest.is_file() else None,
+                    batch_size=opts["batch_size"],
+                    stdout=self.stdout,
+                )
+        self.stdout.write(self.style.SUCCESS("Importación desde apps-hub terminada"))
+
+    def extract_media(self, source: Path, target: Path) -> None:
+        archives = sorted(source.glob("*.tgz")) if source.is_dir() else []
+        for archive in archives:
+            with tarfile.open(archive) as tar:
+                tar.extractall(target, filter="data")
+        self.stdout.write(f"Media: {len(archives)} archivos descomprimidos")
+
+    def copy_media_dirs(self, media: Path, media_dirs: list[str]) -> None:
+        for name in media_dirs:
+            source = media / name
+            if not source.is_dir():
+                self.stdout.write(f"Media: {name}/ no está en la copia")
+                continue
+            target = Path(settings.MEDIA_ROOT) / name
+            shutil.copytree(source, target, dirs_exist_ok=True)
+            count = sum(1 for p in source.rglob("*") if p.is_file())
+            self.stdout.write(f"Media: {count} ficheros de {name}/ copiados a {target}")

@@ -117,6 +117,10 @@ CELERY_RESULT_BACKEND_TRANSPORT_OPTIONS = {"global_keyprefix": f"{REDIS_KEY_PREF
 CELERY_TASK_ALWAYS_EAGER = env.bool("CELERY_TASK_ALWAYS_EAGER", default=False)
 CELERY_TIMEZONE = env("TIME_ZONE", default="Europe/Madrid")
 CELERY_BEAT_SCHEDULER = "django_celery_beat.schedulers:DatabaseScheduler"
+# Copia de seguridad al repo data-backup (common/backup.py), si DATA_BACKUP_CRON está definida.
+from common.backup_schedule import beat_schedule as _data_backup_schedule  # noqa: E402
+
+CELERY_BEAT_SCHEDULE = {**globals().get("CELERY_BEAT_SCHEDULE", {}), **_data_backup_schedule()}
 CELERY_WORKER_HIJACK_ROOT_LOGGER = False
 {%- endif %}
 
@@ -180,6 +184,9 @@ STATIC_ROOT = BASE_DIR / "staticfiles"
 MEDIA_URL = "/media/"
 MEDIA_ROOT = Path(env("MEDIA_ROOT", default=str(BASE_DIR / "media")))
 S3_BUCKET = env("S3_BUCKET", default="")
+# jazzmin pide el estático 'vendor/bootswatch' (una carpeta, no está en el manifest): sin esto el admin da 500 en
+# producción. Lo que no esté en el manifest se sirve sin hash.
+WHITENOISE_MANIFEST_STRICT = False
 STORAGES = {
     "default": {"BACKEND": "django.core.files.storage.FileSystemStorage"},
     "staticfiles": {
@@ -255,6 +262,7 @@ JAZZMIN_SETTINGS = {
     "copyright": APP_TITLE,
     "custom_css": "common/admin/admin.css",
     "show_ui_builder": False,
+    "topmenu_links": [{"name": "Copia de seguridad", "url": "admin-backup", "icon": "fas fa-cloud-upload-alt"}],
     "navigation_expanded": True,
     "order_with_respect_to": ["{{ app_module }}", "common", "auth"],
     "default_icon_parents": "fas fa-folder",

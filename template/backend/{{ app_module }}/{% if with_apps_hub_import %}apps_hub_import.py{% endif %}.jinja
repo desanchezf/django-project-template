@@ -1,5 +1,10 @@
 """Traducción de los modelos de apps-hub a los de esta app (ver common/importer.py)."""
 
+# Qué importa `manage.py import_data` desde una copia de apps-hub: los JSON de dumpdata/ y las carpetas de media
+# que la app lee por ruta (se copian tal cual a MEDIA_ROOT; los FileField pasan al storage desde la importación).
+DUMPS = ["{{ app_module }}.json"]
+MEDIA_DIRS: list[str] = []
+
 SPEC: dict[str, dict] = {
     # "<app de apps-hub>.<modelo>": {"model": "{{ app_module }}.<Modelo>", "rename": {...}, "drop": [...]},
 }

@@ -59,3 +59,31 @@ class MeView(APIView):
         serializer.is_valid(raise_exception=True)
         serializer.save()
         return Response(serializer.data)
+
+
+def backup_view(request):
+    """Admin: estado de la última copia de seguridad y botón para lanzar una (tarea de Celery)."""
+    import os
+
+    from django.contrib import admin as django_admin
+    from django.contrib import messages
+    from django.shortcuts import redirect, render
+
+    from common import backup
+
+    cfg = backup.config()
+    if request.method == "POST":
+        from common.tasks import backup_to_data_backup
+
+        backup_to_data_backup.delay()
+        messages.info(request, "Copia en marcha: tarda unos minutos. Recarga esta página para ver el resultado.")
+        return redirect(request.path)
+    context = {
+        **django_admin.site.each_context(request),
+        "repo": cfg["repo"],
+        "folder": cfg["folder"],
+        "configured": bool(cfg["repo"] and cfg["token"]),
+        "cron": os.environ.get("DATA_BACKUP_CRON", ""),
+        "last": backup.last_status(),
+    }
+    return render(request, "admin/common/backup.html", context)

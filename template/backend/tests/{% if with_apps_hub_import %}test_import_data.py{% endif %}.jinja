@@ -1,0 +1,63 @@
+import io
+import json
+import tarfile
+
+import pytest
+from django.core.management import CommandError, call_command
+
+from {{ app_module }}.models import Profile
+
+# El comando lee SPEC, DUMPS y MEDIA_DIRS del módulo de settings.APPS_HUB_IMPORT_SPEC: aquí, este.
+SPEC = {"old_app.oldprofile": {"model": "{{ app_module }}.Profile", "rename": {"user": "sub"}}}
+DUMPS = ["old_app.json"]
+MEDIA_DIRS = ["old_app"]
+
+
+def make_backup(root):
+    """Una copia con la forma de las de apps-hub: dumpdata/, media/*.tgz, MANIFEST.md y user-map.json en el padre."""
+    backup = root / "20261205-162509"
+    (backup / "dumpdata").mkdir(parents=True)
+    (backup / "media").mkdir()
+    dump = [{"model": "old_app.oldprofile", "pk": 7, "fields": {"user": ["ana"], "name": "Ana"}}]
+    (backup / "dumpdata" / "old_app.json").write_text(json.dumps(dump))
+    with tarfile.open(backup / "media" / "volume_media_data.tgz", "w:gz") as tar:
+        data = b"modelo"
+        info = tarfile.TarInfo("./old_app/models/m.bin")
+        info.size = len(data)
+        tar.addfile(info, io.BytesIO(data))
+    (backup / "MANIFEST.md").write_text("| `old_app.OldProfile` | `old_app_oldprofile` | 1 | 1 |\n")
+    (root / "user-map.json").write_text(json.dumps({"ana": "sub-ana"}))
+    return backup
+
+
+@pytest.fixture
+def backup(tmp_path, settings):
+    settings.APPS_HUB_IMPORT_SPEC = "tests.test_import_data.SPEC"
+    settings.MEDIA_ROOT = str(tmp_path / "media-root")
+    return make_backup(tmp_path / "copias")
+
+
+@pytest.mark.django_db(transaction=True)
+def test_imports_data_and_media_from_the_backup_folder(backup, settings):
+    out = io.StringIO()
+    for _ in range(2):  # idempotente
+        call_command("import_data", str(backup), stdout=out)
+    profile = Profile.objects.get()
+    assert (profile.pk, profile.sub, profile.name) == (7, "sub-ana", "Ana")
+    copied = settings.MEDIA_ROOT + "/old_app/models/m.bin"
+    assert open(copied, "rb").read() == b"modelo"
+    assert "cuadran con el MANIFEST" in out.getvalue()
+
+
+@pytest.mark.django_db(transaction=True)
+def test_explicit_user_map_wins(backup, tmp_path):
+    mapping = tmp_path / "otro.json"
+    mapping.write_text(json.dumps({"ana": "sub-real"}))
+    call_command("import_data", str(backup), "--user-map", str(mapping), stdout=io.StringIO())
+    assert Profile.objects.get().sub == "sub-real"
+
+
+@pytest.mark.django_db(transaction=True)
+def test_rejects_a_folder_that_is_not_a_backup(backup, tmp_path):
+    with pytest.raises(CommandError, match="old_app.json"):
+        call_command("import_data", str(tmp_path), stdout=io.StringIO())

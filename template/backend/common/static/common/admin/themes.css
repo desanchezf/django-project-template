@@ -1,4 +1,8 @@
-/* Apps Hub — runtime themes. <html data-app="…" data-palette="…" data-mode="light|dark"> */
+/* Copia de frontend/src/theme/tokens.css (design-system/sync.py). No editar a mano. */
+/* Apps Hub — valores de los tokens. <html data-app="…" data-palette="…" data-mode="light|dark">
+ *
+ * Este fichero es de la app (copier no lo pisa). Cada bloque [data-palette][data-mode] define TODOS los tokens de
+ * src/theming/contract.json (lo comprueba `npm run lint`); los globales van en :root. */
 
 [data-palette="atelier"][data-mode="light"] {
   color-scheme: light;
@@ -21,6 +25,7 @@
   --warning: #966208;
   --positive-soft: #e5efea;
   --negative-soft: #f8e6e4;
+  --warning-soft: #f0e9dc;
   --focus: #182350;
   --chart-1: #182350;
   --chart-2: #b9915e;
@@ -49,6 +54,7 @@
   --warning: #f5b13d;
   --positive-soft: #213859;
   --negative-soft: #312f56;
+  --warning-soft: #49424c;
   --focus: #afd2fa;
   --chart-1: #afd2fa;
   --chart-2: #fefaef;
@@ -77,6 +83,7 @@
   --warning: #966208;
   --positive-soft: #e8eee1;
   --negative-soft: #f6e8e1;
+  --warning-soft: #f0e9dc;
   --focus: #3a7d0a;
   --chart-1: #23262c;
   --chart-2: #fe7733;
@@ -105,6 +112,7 @@
   --warning: #f5b13d;
   --positive-soft: #3d493d;
   --negative-soft: #463c3c;
+  --warning-soft: #594d39;
   --focus: #b1fa63;
   --chart-1: #b1fa63;
   --chart-2: #fe7733;
@@ -133,6 +141,7 @@
   --warning: #915f07;
   --positive-soft: #e4e9da;
   --negative-soft: #f7e0d5;
+  --warning-soft: #f0e3ce;
   --focus: #780001;
   --chart-1: #780001;
   --chart-2: #c1121f;
@@ -161,6 +170,7 @@
   --warning: #f5b13d;
   --positive-soft: #0c4253;
   --negative-soft: #1c3a50;
+  --warning-soft: #364c46;
   --focus: #f3838b;
   --chart-1: #c1121f;
   --chart-2: #fef0d5;
@@ -189,6 +199,7 @@
   --warning: #966208;
   --positive-soft: #e5efea;
   --negative-soft: #f8e6e4;
+  --warning-soft: #f0e9dc;
   --focus: #14213d;
   --chart-1: #fca311;
   --chart-2: #14213d;
@@ -217,6 +228,7 @@
   --warning: #f5b13d;
   --positive-soft: #1d3648;
   --negative-soft: #2d2c44;
+  --warning-soft: #46413d;
   --focus: #fca311;
   --chart-1: #ffffff;
   --chart-2: #e5e5e5;
@@ -245,6 +257,7 @@
   --warning: #966208;
   --positive-soft: #e5efea;
   --negative-soft: #f8e6e4;
+  --warning-soft: #f0e9dc;
   --focus: #276152;
   --chart-1: #0d3a35;
   --chart-2: #276152;
@@ -273,6 +286,7 @@
   --warning: #f5b13d;
   --positive-soft: #174c41;
   --negative-soft: #284641;
+  --warning-soft: #405437;
   --focus: #b1b7ab;
   --chart-1: #b1b7ab;
   --chart-2: #fbf6f0;
@@ -301,6 +315,7 @@
   --warning: #966208;
   --positive-soft: #e5efea;
   --negative-soft: #f8e6e4;
+  --warning-soft: #f0e9dc;
   --focus: #35393c;
   --chart-1: #35393c;
   --chart-2: #23764d;
@@ -329,6 +344,7 @@
   --warning: #f5b13d;
   --positive-soft: #3a4b47;
   --negative-soft: #4b4648;
+  --warning-soft: #5f533c;
   --focus: #a4d8ff;
   --chart-1: #a4d8ff;
   --chart-2: #7da0bb;
@@ -357,6 +373,7 @@
   --warning: #915f07;
   --positive-soft: #e5efea;
   --negative-soft: #f8e6e4;
+  --warning-soft: #f0e9dc;
   --focus: #003566;
   --chart-1: #003566;
   --chart-2: #001d3d;
@@ -385,6 +402,7 @@
   --warning: #f5b13d;
   --positive-soft: #0c3348;
   --negative-soft: #1c2945;
+  --warning-soft: #363e3d;
   --focus: #ffc300;
   --chart-1: #ffd60a;
   --chart-2: #ffc300;
@@ -413,6 +431,7 @@
   --warning: #915f07;
   --positive-soft: #e5efea;
   --negative-soft: #f8e6e4;
+  --warning-soft: #f0e9dc;
   --focus: #800e13;
   --chart-1: #ad2831;
   --chart-2: #800e13;
@@ -441,6 +460,7 @@
   --warning: #f5b13d;
   --positive-soft: #3d1d1f;
   --negative-soft: #4d1119;
+  --warning-soft: #622a18;
   --focus: #dd6d75;
   --chart-1: #ad2831;
   --chart-2: #dd6d75;
@@ -469,6 +489,7 @@
   --warning: #915f07;
   --positive-soft: #e5efea;
   --negative-soft: #f8e6e4;
+  --warning-soft: #f0e9dc;
   --focus: #415a77;
   --chart-1: #778da9;
   --chart-2: #415a77;
@@ -497,6 +518,7 @@
   --warning: #f5b13d;
   --positive-soft: #233b46;
   --negative-soft: #343143;
+  --warning-soft: #4b453b;
   --focus: #8d9fb7;
   --chart-1: #e0e1dd;
   --chart-2: #778da9;
@@ -525,6 +547,7 @@
   --warning: #915f07;
   --positive-soft: #e5efea;
   --negative-soft: #f8e6e4;
+  --warning-soft: #f0e9dc;
   --focus: #0070ac;
   --chart-1: #00b4d8;
   --chart-2: #0077b6;
@@ -553,6 +576,7 @@
   --warning: #f5b13d;
   --positive-soft: #0e1d65;
   --negative-soft: #1e115f;
+  --warning-soft: #382a57;
   --focus: #00b4d8;
   --chart-1: #caf0f8;
   --chart-2: #90e0ef;
@@ -581,6 +605,7 @@
   --warning: #966208;
   --positive-soft: #e5efea;
   --negative-soft: #f8e6e4;
+  --warning-soft: #f0e9dc;
   --focus: #c24513;
   --chart-1: #d54c15;
   --chart-2: #663924;
@@ -609,6 +634,7 @@
   --warning: #f5b13d;
   --positive-soft: #463a27;
   --negative-soft: #563225;
+  --warning-soft: #69441f;
   --focus: #f08d65;
   --chart-1: #f9e8d4;
   --chart-2: #d54c15;
@@ -637,6 +663,7 @@
   --warning: #8c5b07;
   --positive-soft: #dde8de;
   --negative-soft: #efdfd9;
+  --warning-soft: #e7e2d1;
   --focus: #c62e00;
   --chart-1: #333533;
   --chart-2: #ff7247;
@@ -665,6 +692,7 @@
   --warning: #f5b13d;
   --positive-soft: #39483f;
   --negative-soft: #49413f;
+  --warning-soft: #5e5035;
   --focus: #f5cb5c;
   --chart-1: #f5cb5c;
   --chart-2: #ff7247;
@@ -693,6 +721,7 @@
   --warning: #8a4b00;
   --positive-soft: #d6ead6;
   --negative-soft: #f7d4c8;
+  --warning-soft: #e9d0a8;
   --focus: #a50f1a;
   --chart-1: #c1121f;
   --chart-2: #669bbc;
@@ -721,6 +750,7 @@
   --warning: #f5c46b;
   --positive-soft: #10352a;
   --negative-soft: #3d1420;
+  --warning-soft: #364a49;
   --focus: #ff8f86;
   --chart-1: #c1121f;
   --chart-2: #669bbc;
@@ -1217,8 +1247,37 @@
 }
 
 :root {
-  --radius-xs: 2px; --radius-sm: 6px; --radius-md: 12px; --radius-lg: 20px; --radius-pill: 999px;
+  /* Radios. hairline/tag/snug cubren las piezas pequeñas (barras, etiquetas, enlaces de la barra lateral). */
+  --radius-hairline: 1px; --radius-xs: 2px; --radius-tag: 4px; --radius-sm: 6px; --radius-snug: 10px;
+  --radius-md: 12px; --radius-lg: 20px; --radius-pill: 999px;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  /* Identidad por defecto (las fuentes compartidas de fonts.ts); cada app la cambia en su bloque [data-app]. */
+  --font-display: "Poppins", system-ui, sans-serif;
+  --font-body: "DM Sans", system-ui, sans-serif;
+  --radius-card: var(--radius-sm);
+  --radius-control: var(--radius-sm);
+
+  /* Escala tipográfica para texto suelto fuera de las clases ah-text-* (typography.css). */
+  --fs-2xs: 11px; --fs-xs: 12px; --fs-sm: 13px; --fs-md: 14px; --fs-lg: 17px; --fs-xl: 18px;
+  --fs-2xl: 20px; --fs-3xl: 22px; --fs-4xl: 24px; --fs-5xl: 28px;
+  --fs-display: clamp(22px, 4vw, 32px);
+
+  /* Sombras (design-system/tokens.json). La paleta base las anula: tarjetas con borde y sin sombra. */
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.08), 0 1px 1px rgb(0 0 0 / 0.04);
+  --shadow-2: 0 12px 32px -12px rgb(0 0 0 / 0.28);
+  --shadow-popover: 0 8px 24px rgb(0 0 0 / 0.25);
+
+  /* Capas a pantalla completa sobre la cámara (escáner): oscuras en cualquier paleta y modo. */
+  --overlay: rgb(0 0 0 / 0.92);
+  --overlay-dim: rgb(0 0 0 / 0.35);
+  --on-overlay: #ffffff;
+  --overlay-frame: rgb(255 255 255 / 0.85);
+  --swatch-ring: rgb(0 0 0 / 0.12);
+
+  /* Discos de pesas (Signature): la cifra va sobre el color del gráfico, no sobre la superficie. */
+  --plate-ink: #ffffff;
+  --plate-ink-on-accent: #1b1e22;
+  --shadow-plate: inset 0 0 0 6px rgb(0 0 0 / 0.18), inset 0 0 0 7px rgb(255 255 255 / 0.12);
 }
 
 [data-app="landing"] {
@@ -1275,3 +1334,197 @@
   --radius-card: var(--radius-sm);
   --radius-control: var(--radius-sm);
 }
+
+/* >>> design-system: no editar a mano (design-system/sync.py) */
+/* Estilo común «Grafito» (design-system/tokens.json). Va al final de tokens.css: sus
+   globales (fuentes y radios) mandan sobre la identidad de cada app, también con otras paletas. */
+
+[data-palette="grafito"][data-mode="light"] {
+  color-scheme: light;
+  --bg: #fbfbfa;
+  --surface: #f3f4f1;
+  --surface-2: #e9eae6;
+  --line: #e3e4e0;
+  --line-strong: #c2c4be;
+  --ink: #16171a;
+  --ink-muted: #686b70;
+  --primary: #1c1d20;
+  --on-primary: #ffffff;
+  --primary-soft: #eef9cc;
+  --on-primary-soft: #4b6900;
+  --link: #4b6900;
+  --accent: #d4f36b;
+  --on-accent: #16171a;
+  --positive: #1f7a3f;
+  --negative: #c0392b;
+  --warning: #9a6200;
+  --positive-soft: #e3f2e7;
+  --negative-soft: #fbe8e5;
+  --warning-soft: #f9efd8;
+  --focus: #1c1d20;
+  --chart-1: #2a2c30;
+  --chart-2: #d4f36b;
+  --chart-3: #a3a6ab;
+  --chart-4: #4b6900;
+  --shadow-1: none;
+  --shadow-2: 0 16px 40px -18px rgb(22 23 26 / 0.22);
+  --shadow-popover: 0 14px 36px -10px rgb(22 23 26 / 0.22);
+}
+
+[data-palette="grafito"][data-mode="dark"] {
+  color-scheme: dark;
+  --bg: #0f1011;
+  --surface: #1a1b1e;
+  --surface-2: #242528;
+  --line: #2c2e31;
+  --line-strong: #4a4c51;
+  --ink: #f2f3f0;
+  --ink-muted: #9a9da2;
+  --primary: #d4f36b;
+  --on-primary: #141510;
+  --primary-soft: #2a3114;
+  --on-primary-soft: #d4f36b;
+  --link: #d4f36b;
+  --accent: #d4f36b;
+  --on-accent: #141510;
+  --positive: #7ddb98;
+  --negative: #ff8a7a;
+  --warning: #f2c157;
+  --positive-soft: #1a2e20;
+  --negative-soft: #3a1f1b;
+  --warning-soft: #342a14;
+  --focus: #d4f36b;
+  --chart-1: #d4f36b;
+  --chart-2: #f2f3f0;
+  --chart-3: #5c5f65;
+  --chart-4: #eef9cc;
+  --shadow-1: none;
+  --shadow-2: 0 18px 44px -16px rgb(0 0 0 / 0.6);
+  --shadow-popover: 0 14px 36px -8px rgb(0 0 0 / 0.55);
+}
+
+[data-palette="grafito"][data-mode="light"][data-app="betting"] {
+  --primary-soft: #e2efff;
+  --on-primary-soft: #1d5fa8;
+  --link: #1d5fa8;
+  --accent: #8fc7ff;
+  --chart-2: #8fc7ff;
+  --chart-4: #1d5fa8;
+}
+
+[data-palette="grafito"][data-mode="dark"][data-app="betting"] {
+  --primary: #8fc7ff;
+  --primary-soft: #172a3e;
+  --on-primary-soft: #8fc7ff;
+  --link: #8fc7ff;
+  --accent: #8fc7ff;
+  --focus: #8fc7ff;
+  --chart-1: #8fc7ff;
+  --chart-4: #e2efff;
+}
+
+[data-palette="grafito"][data-mode="light"][data-app="gym"] {
+  --primary-soft: #ffe9dc;
+  --on-primary-soft: #a94708;
+  --link: #a94708;
+  --accent: #ff9d61;
+  --chart-2: #ff9d61;
+  --chart-4: #a94708;
+}
+
+[data-palette="grafito"][data-mode="dark"][data-app="gym"] {
+  --primary: #ff9d61;
+  --primary-soft: #3a2416;
+  --on-primary-soft: #ff9d61;
+  --link: #ff9d61;
+  --accent: #ff9d61;
+  --focus: #ff9d61;
+  --chart-1: #ff9d61;
+  --chart-4: #ffe9dc;
+}
+
+[data-palette="grafito"][data-mode="light"][data-app="car"] {
+  --primary-soft: #fff2d3;
+  --on-primary-soft: #855800;
+  --link: #855800;
+  --accent: #ffd060;
+  --chart-2: #ffd060;
+  --chart-4: #855800;
+}
+
+[data-palette="grafito"][data-mode="dark"][data-app="car"] {
+  --primary: #ffd060;
+  --primary-soft: #382d11;
+  --on-primary-soft: #ffd060;
+  --link: #ffd060;
+  --accent: #ffd060;
+  --focus: #ffd060;
+  --chart-1: #ffd060;
+  --chart-4: #fff2d3;
+}
+
+[data-palette="grafito"][data-mode="light"][data-app="peripatos"] {
+  --primary-soft: #eeeaff;
+  --on-primary-soft: #5a3fc4;
+  --link: #5a3fc4;
+  --accent: #c6b8ff;
+  --chart-2: #c6b8ff;
+  --chart-4: #5a3fc4;
+}
+
+[data-palette="grafito"][data-mode="dark"][data-app="peripatos"] {
+  --primary: #c6b8ff;
+  --primary-soft: #29243f;
+  --on-primary-soft: #c6b8ff;
+  --link: #c6b8ff;
+  --accent: #c6b8ff;
+  --focus: #c6b8ff;
+  --chart-1: #c6b8ff;
+  --chart-4: #eeeaff;
+}
+
+[data-palette="grafito"][data-mode="light"][data-app="zero-toil"] {
+  --primary-soft: #dcf6ee;
+  --on-primary-soft: #0d7558;
+  --link: #0d7558;
+  --accent: #7fe3c5;
+  --chart-2: #7fe3c5;
+  --chart-4: #0d7558;
+}
+
+[data-palette="grafito"][data-mode="dark"][data-app="zero-toil"] {
+  --primary: #7fe3c5;
+  --primary-soft: #14332a;
+  --on-primary-soft: #7fe3c5;
+  --link: #7fe3c5;
+  --accent: #7fe3c5;
+  --focus: #7fe3c5;
+  --chart-1: #7fe3c5;
+  --chart-4: #dcf6ee;
+}
+
+:root,
+[data-app="landing"],
+[data-app="cv"],
+[data-app="betting"],
+[data-app="car"],
+[data-app="fin"],
+[data-app="gym"],
+[data-app="tiro"],
+[data-app="admin"] {
+  --font-display: "Urbanist", system-ui, sans-serif;
+  --font-body: "Urbanist", system-ui, sans-serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --radius-hairline: 1px;
+  --radius-xs: 4px;
+  --radius-tag: 6px;
+  --radius-sm: 10px;
+  --radius-snug: 12px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --radius-pill: 999px;
+  --radius-card: 24px;
+  --radius-control: 999px;
+  --ed-font: var(--font-body);
+}
+/* <<< design-system */

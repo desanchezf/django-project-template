@@ -252,6 +252,8 @@ LOGGING = {
 # --- Tema (admin y hub.yaml) ------------------------------------------------------------------------------------
 HUB_THEME_PALETTE = env("HUB_THEME_PALETTE", default="{{ theme }}")
 HUB_THEME_MODE = env("HUB_THEME_MODE", default="{{ theme_mode }}")
+# data-app del admin: elige el color de acento de la app en el estilo común (design-system/tokens.json).
+HUB_APP_ID = "{{ app_id }}"
 HUB_ICON = "{{ icon }}"
 
 JAZZMIN_SETTINGS = {
@@ -278,13 +280,16 @@ JAZZMIN_SETTINGS = {
         "django_celery_beat.PeriodicTask": "fas fa-redo",
         "django_celery_beat.CrontabSchedule": "fas fa-calendar-alt",
         "django_celery_beat.IntervalSchedule": "fas fa-hourglass-half",
+        "django_celery_beat.ClockedSchedule": "fas fa-stopwatch",
+        "django_celery_beat.SolarSchedule": "fas fa-sun",
 {%- endif %}
     },
 }
 JAZZMIN_UI_TWEAKS = {
-    "theme": "darkly" if HUB_THEME_MODE == "dark" else "flatly",
+    # Sin tema bootswatch: los colores salen del estilo común (common/static/common/admin/admin.css + themes.css).
+    "theme": "default",
     "default_theme_mode": HUB_THEME_MODE,
-    "navbar": "navbar-dark" if HUB_THEME_MODE == "dark" else "navbar-light",
+    "navbar": "",
     "no_navbar_border": True,
     "navbar_fixed": True,
     "sidebar_fixed": True,

@@ -35,6 +35,15 @@ app_module:
     Debe ser un identificador Python en minúsculas
     {% endif %}
 
+app_id:
+  type: str
+  help: Id corto de la app (el mismo que en frontend-template; data-app del admin, elige el color de acento)
+  default: "{{ app_name }}"
+  validator: >-
+    {% if not (app_id | regex_search('^[a-z][a-z0-9-]*$')) %}
+    Minúsculas, dígitos y guiones
+    {% endif %}
+
 icon:
   type: str
   help: Icono Font Awesome (admin y hub.yaml)
@@ -43,8 +52,9 @@ icon:
 theme:
   type: str
   help: Paleta del design system (la misma lista que frontend-template)
-  default: base
+  default: grafito
   choices:
+    - grafito
     - base
     - lava
     - tablero

@@ -1,6 +1,14 @@
 {% load static %}
+{# Estilo común del admin (design-system/sync.py; no editar a mano). Tokens: themes.css, copia de frontend/src/theme/tokens.css. #}
 <script>
-  document.documentElement.dataset.palette = "{{ hub_theme_palette|escapejs }}";
-  document.documentElement.dataset.mode = "{{ hub_theme_mode|escapejs }}";
+  (function (html) {
+    html.dataset.app = "{{ hub_app_id|escapejs }}";
+    html.dataset.palette = "{{ hub_theme_palette|escapejs }}";
+    html.dataset.mode = "{{ hub_theme_mode|escapejs }}";
+    html.setAttribute("data-bs-theme", "{{ hub_theme_mode|escapejs }}");
+  })(document.documentElement);
 </script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Urbanist:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500&display=swap">
 <link rel="stylesheet" href="{% static 'common/admin/themes.css' %}">

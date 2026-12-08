@@ -183,6 +183,8 @@ code, kbd, pre, samp, .readonly, td.field-id { font-family: var(--adm-font-mono)
   width: 40px; height: 40px; max-height: 40px; padding: 8px; margin: 0;
   border-radius: var(--adm-r-sm); background: var(--surface-2); box-shadow: none !important; opacity: 1;
 }
+/* El favicon de la app (baldosa grafito) va tal cual, sin el marco. */
+#jazzy-sidebar .brand-image[src$="favicon.svg"] { padding: 0; background: none; border-radius: 12px; }
 #jazzy-sidebar .brand-text { font-size: 18px; font-weight: 700 !important; letter-spacing: -0.02em; color: var(--ink); }
 #jazzy-sidebar .user-panel { border-bottom: 1px solid var(--line); padding: 10px 6px; }
 #jazzy-sidebar .user-panel .info a, #jazzy-sidebar .user-panel a { color: var(--ink); font-weight: 600; }
@@ -542,6 +544,7 @@ form .input-group > input.form-control { width: 1% !important; max-width: none; 
 /* --- Inicio de sesión --- */
 .login-page { background: var(--bg) !important; }
 .login-logo, .login-logo a { color: var(--ink); font-size: 30px; letter-spacing: -0.03em; }
+.login-logo img[src$="favicon.svg"] { width: 64px; height: 64px; border-radius: 18px; }
 .login-box .card { border-radius: var(--adm-r-card); }
 .login-box .card-body, .login-card-body { background: var(--surface); border-radius: var(--adm-r-card); padding: 28px; }
 .login-box-msg { color: var(--ink-muted); }

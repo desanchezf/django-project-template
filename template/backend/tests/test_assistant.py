@@ -6,6 +6,7 @@ import json
 import pytest
 from django.contrib.auth.models import Group
 from rest_framework import serializers, viewsets
+from rest_framework.pagination import PageNumberPagination
 from rest_framework.permissions import IsAuthenticated
 
 from common import mcp
@@ -163,3 +164,21 @@ def test_suggestions(api):
 def test_endpoint_without_model(api):
     res = api.post("/api/assistant/", {"messages": [{"role": "user", "content": "Hola"}]}, format="json")
     assert res.status_code == 503
+
+
+class _TwoPerPage(PageNumberPagination):
+    page_size = 2
+
+
+class _PagedGroupViewSet(_GroupViewSet):
+    pagination_class = _TwoPerPage
+
+
+@pytest.mark.django_db
+@pytest.mark.parametrize("hosts", [["backend", "localhost"], [".example.com"], ["*"]])
+def test_resource_calls_pass_the_host_check(settings, hosts):
+    """Fuera de los tests 'testserver' no está en ALLOWED_HOSTS: la llamada interna usa un host permitido."""
+    settings.ALLOWED_HOSTS = hosts
+    Group.objects.bulk_create([Group(name=f"g{i}") for i in range(3)])
+    data = mcp._call_view(_PagedGroupViewSet, {"get": "list"}, _User(), "get")
+    assert len(data["results"]) == 2 and data["next"]

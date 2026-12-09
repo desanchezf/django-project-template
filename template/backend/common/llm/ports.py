@@ -28,3 +28,16 @@ class LLMPort(Protocol):
     ) -> str:
         """Texto de la respuesta. Lanza LLMUnavailable si el modelo no está disponible."""
         ...
+
+    def chat_tools(
+        self,
+        messages: list[dict],
+        tools: list[dict],
+        *,
+        temperature: float | None = None,
+        max_tokens: int | None = None,
+        model: str | None = None,
+    ) -> dict:
+        """Una vuelta con herramientas: {"content": str, "tool_calls": [{"name": str, "arguments": dict}]}.
+        Los mensajes siguen el formato de Ollama (rol "tool" con "tool_name" para los resultados)."""
+        ...

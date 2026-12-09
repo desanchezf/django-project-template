@@ -72,6 +72,10 @@ class AduanaAdapter:
             body["format"] = "json"
         if temperature is not None:
             body["options"]["temperature"] = temperature
+        data = self._post(body, model)
+        return data.get("message", {}).get("content", "")
+
+    def _post(self, body: dict, model: str) -> dict:
         started = time.monotonic()
         try:
             resp = requests.post(f"{self.base_url}/api/chat", json=body, headers=self._headers(), timeout=self.timeout)
@@ -97,7 +101,29 @@ class AduanaAdapter:
                 "completion_tokens": data.get("eval_count", 0),
             },
         )
-        return data.get("message", {}).get("content", "")
+        return data
+
+    def chat_tools(self, messages, tools, *, temperature=None, max_tokens=None, model=None) -> dict:
+        """Una vuelta de chat con herramientas (formato de Ollama). Devuelve {"content", "tool_calls"}: las llamadas
+        que pide el modelo, [{"name", "arguments"}], vacías si ya ha respondido."""
+        if not self.base_url:
+            raise LLMUnavailable("ADUANA_URL no está configurada")
+        model = model or settings.LLM_MODEL
+        body = {
+            "model": model,
+            "stream": False,
+            "messages": messages,
+            "tools": tools,
+            "options": {"num_predict": max_tokens or settings.LLM_MAX_TOKENS, "num_ctx": settings.LLM_NUM_CTX},
+        }
+        if temperature is not None:
+            body["options"]["temperature"] = temperature
+        message = self._post(body, model).get("message", {})
+        calls = [
+            {"name": c.get("function", {}).get("name", ""), "arguments": c.get("function", {}).get("arguments") or {}}
+            for c in message.get("tool_calls") or []
+        ]
+        return {"content": message.get("content", ""), "tool_calls": calls}
 
 
 class NullAdapter:
@@ -106,6 +132,9 @@ class NullAdapter:
     name = "null"
 
     def chat(self, messages, **kwargs) -> str:
+        raise LLMUnavailable("No hay modelo de lenguaje configurado (LLM_ADAPTER).")
+
+    def chat_tools(self, messages, tools, **kwargs) -> dict:
         raise LLMUnavailable("No hay modelo de lenguaje configurado (LLM_ADAPTER).")
 
 
@@ -123,3 +152,11 @@ class FakeAdapter:
         if not self.replies:
             raise LLMUnavailable("FakeAdapter sin respuestas")
         return self.replies.pop(0)
+
+    def chat_tools(self, messages, tools, **kwargs) -> dict:
+        """Cada respuesta de `replies` es un dict {"content", "tool_calls"} (o un str: respuesta final)."""
+        self.calls.append({"messages": [dict(m) for m in messages], "tools": tools, **kwargs})
+        if not self.replies:
+            raise LLMUnavailable("FakeAdapter sin respuestas")
+        reply = self.replies.pop(0)
+        return {"content": reply, "tool_calls": []} if isinstance(reply, str) else reply

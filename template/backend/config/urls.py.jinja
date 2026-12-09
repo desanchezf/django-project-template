@@ -3,6 +3,7 @@ from django.contrib import admin
 from django.urls import include, path
 
 from common import views as common_views
+from common.assistant import AssistantView, ConfirmView
 from common.mcp import MCPView
 
 urlpatterns = [
@@ -14,6 +15,8 @@ urlpatterns = [
     path("oidc/", include("mozilla_django_oidc.urls")),
     path("api/me/", common_views.MeView.as_view(), name="me"),
     path("mcp", MCPView.as_view(), name="mcp"),
+    path("api/assistant/", AssistantView.as_view(), name="assistant"),
+    path("api/assistant/confirm/", ConfirmView.as_view(), name="assistant-confirm"),
     path("api/", include("{{ app_module }}.urls")),
 ]
 

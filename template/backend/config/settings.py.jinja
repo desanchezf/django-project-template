@@ -177,6 +177,8 @@ ADUANA_TIMEOUT = env.int("ADUANA_TIMEOUT", default=300)
 LLM_MODEL = env("LLM_MODEL", default="qwen2.5:7b")
 LLM_VISION_MODEL = env("LLM_VISION_MODEL", default="qwen2.5vl:7b")
 LLM_MAX_TOKENS = env.int("LLM_MAX_TOKENS", default=2048)
+# Contexto del asistente con herramientas (tokens): las definiciones de las herramientas ocupan bastante
+LLM_NUM_CTX = env.int("LLM_NUM_CTX", default=16384)
 
 # --- Ficheros ---------------------------------------------------------------------------------------------------
 STATIC_URL = "/static/"

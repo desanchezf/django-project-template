@@ -83,3 +83,26 @@ def test_batches_are_also_split_by_size(tmp_path, monkeypatch):
     assert sum(flushed) == 5
     assert max(flushed) <= 2
     assert Profile.objects.count() == 5
+
+
+def test_non_finite_floats_from_dumpdata_are_read_as_text():
+    """dumpdata --indent escribe NaN/Infinity sin comillas (no es JSON): se leen como texto, y un "NaN" dentro de una
+    cadena no se toca."""
+    import io
+
+    import ijson
+
+    from common.importer import NonFiniteAsText
+
+    raw = (
+        b'[\n{\n  "model": "a.b",\n  "fields": {\n    "open": NaN,\n    "low": -Infinity,\n'
+        b'    "series": [\n      1.5,\n      NaN\n    ],\n    "note": "ratio: NaN, sin datos"\n  }\n}\n]\n'
+    )
+    for size in (1, 7, 65536):  # el resultado no depende de cómo lea ijson
+        (obj,) = ijson.items(NonFiniteAsText(io.BytesIO(raw)), "item", use_float=True, buf_size=size)
+        assert obj["fields"] == {
+            "open": "NaN",
+            "low": "-Infinity",
+            "series": [1.5, "NaN"],
+            "note": "ratio: NaN, sin datos",
+        }

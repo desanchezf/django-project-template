@@ -22,6 +22,7 @@ UPDATE) se usa `"on_conflict": "ignore"`: la fila que ya existe se deja como est
 
 import json
 import logging
+import re
 from collections import Counter
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -43,6 +44,35 @@ USER_FIELDS = ("user", "owner", "created_by")
 
 class ImportErrorWithContext(Exception):
     pass
+
+
+# Una línea de `dumpdata --indent` cuyo valor es NaN, Infinity o -Infinity (con o sin clave delante).
+NON_FINITE_LINE = re.compile(rb'^(\s*(?:"(?:[^"\\]|\\.)*": )?)(NaN|-?Infinity)(,?\r?\n?)$')
+
+
+class NonFiniteAsText:
+    """dumpdata escribe los float no finitos de Postgres (NaN, Infinity) como `NaN`, que no es JSON y ijson rechaza.
+    Este lector los pasa a texto ("NaN"), que el FloatField vuelve a convertir en float al deserializar. Va línea a
+    línea: sirve para la salida de `dumpdata --indent N`, donde cada valor ocupa su línea y una cadena nunca tiene
+    un salto de línea sin escapar (así no se toca un "NaN" que sea parte de un texto)."""
+
+    def __init__(self, fh):
+        self.fh = fh
+        self.buffer = b""
+
+    def read(self, size: int = -1) -> bytes:
+        while size < 0 or len(self.buffer) < size:
+            line = self.fh.readline()
+            if not line:
+                break
+            if b"N" in line or b"I" in line:
+                line = NON_FINITE_LINE.sub(rb'\1"\2"\3', line)
+            self.buffer += line
+        if size < 0:
+            out, self.buffer = self.buffer, b""
+        else:
+            out, self.buffer = self.buffer[:size], self.buffer[size:]
+        return out
 
 
 @contextmanager
@@ -141,7 +171,7 @@ class AppsHubImporter:
     # --- lectura y escritura ----------------------------------------------------------------------------------
     def iter_objects(self, path: str) -> Iterator[dict]:
         with open(path, "rb") as fh:
-            yield from ijson.items(fh, "item", use_float=True)
+            yield from ijson.items(NonFiniteAsText(fh), "item", use_float=True)
 
     @staticmethod
     def _approx_size(instance) -> int:

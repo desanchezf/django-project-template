@@ -80,9 +80,11 @@ def backup_view(request):
         return redirect(request.path)
     context = {
         **django_admin.site.each_context(request),
-        "repo": cfg["repo"],
+        "repo": cfg["repo"] if cfg["token"] else "",
+        "dir": cfg["dir"],
+        "keep": cfg["keep"],
         "folder": cfg["folder"],
-        "configured": bool(cfg["repo"] and cfg["token"]),
+        "configured": bool(cfg["dir"] or (cfg["repo"] and cfg["token"])),
         "cron": os.environ.get("DATA_BACKUP_CRON", ""),
         "last": backup.last_status(),
     }

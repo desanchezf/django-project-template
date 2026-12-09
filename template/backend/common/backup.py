@@ -1,4 +1,4 @@
-"""Copia de seguridad de la app y subida al repo data-backup (mismo formato que data-backup/bin/store.sh).
+"""Copia de seguridad de la app en la carpeta data-backup (mismo formato que data-backup/bin/store.sh).
 
 Qué se copia:
   - la base de datos, con `pg_dump -Fc` (`postgres_<base de datos>.pgdump`);
@@ -7,14 +7,23 @@ Qué se copia:
 Cada fichero se cifra con age para las claves públicas de `recipients.txt` del repo (o DATA_BACKUP_RECIPIENTS) y se
 trocea en partes de 20 MB (`<nombre>.age.part-aaa`...). MANIFEST.tsv y SHA256SUMS van al lado, así que
 `data-backup/bin/restore.sh` restaura igual una copia hecha aquí o con `bin/backup.sh`. Nada sin cifrar sale de la
-máquina. La subida usa la API de Git de GitHub (blobs, árbol y commit): no hace falta git en la imagen.
+máquina.
+
+Destino:
+  - DATA_BACKUP_DIR: la carpeta data-backup montada en el contenedor (p. ej. /data-backup). La copia queda en
+    <carpeta>/<app>/<AAAA-MM-DD_HHMM> y se borran las más antiguas hasta dejar DATA_BACKUP_KEEP (por defecto 2).
+    Las claves públicas se leen de <carpeta>/recipients.txt.
+  - DATA_BACKUP_REPO + DATA_BACKUP_TOKEN: además (o en su lugar) se sube como commit al repo de GitHub, con la API de
+    Git (blobs, árbol y commit): no hace falta git en la imagen.
 
 Configuración (variables de entorno):
-  DATA_BACKUP_REPO        owner/repo, p. ej. desanchezf/data-backup (sin él, la copia no se puede subir)
+  DATA_BACKUP_DIR         carpeta data-backup montada en el contenedor
+  DATA_BACKUP_KEEP        copias de la app que se conservan en DATA_BACKUP_DIR (por defecto 2)
+  DATA_BACKUP_REPO        owner/repo, p. ej. desanchezf/data-backup
   DATA_BACKUP_TOKEN       token de GitHub con permiso de escritura en ese repo (fine-grained: Contents read/write)
   DATA_BACKUP_BRANCH      rama; vacía, la rama por defecto del repo
   DATA_BACKUP_FOLDER      carpeta del repo; por defecto APP_NAME
-  DATA_BACKUP_RECIPIENTS  claves públicas age separadas por comas; vacía, se leen de recipients.txt del repo
+  DATA_BACKUP_RECIPIENTS  claves públicas age separadas por comas; vacía, se leen de recipients.txt (carpeta o repo)
   DATA_BACKUP_CRON        «minuto hora día mes día_semana» para hacerla con Celery beat (common/backup_schedule.py)
 """
 
@@ -23,6 +32,7 @@ import hashlib
 import io
 import logging
 import os
+import re
 import shutil
 import subprocess
 import tarfile
@@ -72,6 +82,8 @@ class Snapshot:
 # --- configuración --------------------------------------------------------------------------------------------
 def config() -> dict:
     return {
+        "dir": os.environ.get("DATA_BACKUP_DIR", ""),
+        "keep": max(1, int(os.environ.get("DATA_BACKUP_KEEP", "2") or 2)),
         "repo": os.environ.get("DATA_BACKUP_REPO", ""),
         "token": os.environ.get("DATA_BACKUP_TOKEN", ""),
         "branch": os.environ.get("DATA_BACKUP_BRANCH", ""),
@@ -80,10 +92,18 @@ def config() -> dict:
     }
 
 
+def parse_recipients(text: str) -> list[str]:
+    return [line.strip() for line in text.splitlines() if line.strip().startswith("age1")]
+
+
 def recipients_from_repo(cfg: dict) -> list[str]:
     response = github(cfg, "GET", f"/repos/{cfg['repo']}/contents/recipients.txt")
-    text = base64.b64decode(response["content"]).decode()
-    return [line.strip() for line in text.splitlines() if line.strip().startswith("age1")]
+    return parse_recipients(base64.b64decode(response["content"]).decode())
+
+
+def recipients_from_dir(cfg: dict) -> list[str]:
+    path = Path(cfg["dir"]) / "recipients.txt"
+    return parse_recipients(path.read_text()) if path.is_file() else []
 
 
 # --- crear la copia -------------------------------------------------------------------------------------------
@@ -228,21 +248,66 @@ def upload(snapshot: Snapshot, cfg: dict, attempts: int = 3) -> str:
     raise BackupError("no se pudo actualizar la rama")
 
 
+# --- carpeta local ----------------------------------------------------------------------------------------------
+SNAPSHOT_NAME = re.compile(r"^\d{4}-\d{2}-\d{2}_\d{4}$")
+
+
+def store_in_dir(snapshot: Snapshot, cfg: dict) -> Path:
+    """Copia la instantánea a DATA_BACKUP_DIR/<app>/<fecha> (primero a una carpeta temporal al lado y luego un rename,
+    para que una copia a medias nunca parezca completa) y borra las más antiguas hasta dejar cfg["keep"]."""
+    root = Path(cfg["dir"])
+    if not root.is_dir():
+        raise BackupError(f"DATA_BACKUP_DIR={root} no existe en el contenedor (¿falta montar la carpeta data-backup?)")
+    target = root / snapshot.folder
+    target.parent.mkdir(parents=True, exist_ok=True)
+    partial = target.with_name(f".{target.name}.partial")
+    shutil.rmtree(partial, ignore_errors=True)
+    shutil.copytree(snapshot.directory, partial)
+    if target.exists():  # dos copias en el mismo minuto: gana la última
+        shutil.rmtree(target)
+    partial.rename(target)
+    prune(target.parent, cfg["keep"])
+    return target
+
+
+def prune(folder: Path, keep: int) -> list[str]:
+    """Borra las instantáneas más antiguas de `folder` (las carpetas AAAA-MM-DD_HHMM) hasta dejar `keep`."""
+    snapshots = sorted(p for p in folder.iterdir() if p.is_dir() and SNAPSHOT_NAME.match(p.name))
+    removed = []
+    for old in snapshots[:-keep] if keep else snapshots:
+        shutil.rmtree(old)
+        removed.append(old.name)
+    if removed:
+        logger.info("data-backup: borradas las copias antiguas %s", ", ".join(removed))
+    return removed
+
+
 # --- punto de entrada -----------------------------------------------------------------------------------------
-def run(*, upload_to_github: bool = True, output: Path | None = None) -> dict:
-    """Hace la copia y la sube (o la deja en `output`). Guarda el resultado en la caché para el admin."""
+def run(*, upload_to_github: bool | None = None, output: Path | None = None) -> dict:
+    """Hace la copia y la deja en DATA_BACKUP_DIR, la sube a GitHub (si DATA_BACKUP_REPO y DATA_BACKUP_TOKEN están
+    configurados y upload_to_github no es False) y/o la deja en `output`. Guarda el resultado en la caché para el
+    admin."""
     cfg = config()
     started = timezone.now()
     status = {"started": started.isoformat(), "ok": False}
+    if upload_to_github is None:
+        upload_to_github = bool(cfg["repo"] and cfg["token"])
     try:
         if upload_to_github and not (cfg["repo"] and cfg["token"]):
             raise BackupError("Faltan DATA_BACKUP_REPO y DATA_BACKUP_TOKEN")
+        if not (cfg["dir"] or upload_to_github or output):
+            raise BackupError("No hay destino: define DATA_BACKUP_DIR (o DATA_BACKUP_REPO y DATA_BACKUP_TOKEN)")
+        if not cfg["recipients"] and cfg["dir"]:
+            cfg["recipients"] = recipients_from_dir(cfg)
         if not cfg["recipients"] and cfg["repo"]:
             cfg["recipients"] = recipients_from_repo(cfg)
         with tempfile.TemporaryDirectory(prefix="data-backup-", dir=os.environ.get("DATA_BACKUP_TMPDIR")) as tmp:
             snapshot = create(Path(tmp), cfg)
             status["folder"] = snapshot.folder
             status["files"] = {e.name: {"bytes": e.bytes, "parts": len(e.parts)} for e in snapshot.entries}
+            if cfg["dir"]:
+                status["path"] = str(store_in_dir(snapshot, cfg))
+                status["kept"] = cfg["keep"]
             if upload_to_github:
                 status["commit"] = upload(snapshot, cfg)
                 status["url"] = f"https://github.com/{cfg['repo']}/tree/HEAD/{snapshot.folder}"

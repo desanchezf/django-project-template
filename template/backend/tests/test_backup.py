@@ -61,6 +61,44 @@ def test_snapshot_has_the_data_backup_layout_and_decrypts(fake_dump, key, tmp_pa
 
 
 @pytest.mark.django_db
+def test_local_dir_keeps_only_the_last_copies(fake_dump, key, tmp_path, monkeypatch):
+    """DATA_BACKUP_DIR: la copia queda en <dir>/<app>/<fecha>, con las claves de <dir>/recipients.txt, y se borran las
+    antiguas hasta dejar DATA_BACKUP_KEEP. Lo que no es una instantánea (.gitkeep, otras carpetas) no se toca."""
+    identity, public = key
+    root = tmp_path / "data-backup"
+    (root / "mi-app").mkdir(parents=True)
+    (root / "recipients.txt").write_text(f"# clave del hub\n{public}\n")
+    (root / "mi-app" / ".gitkeep").write_text("")
+    (root / "mi-app" / "notas").mkdir()
+    for old in ("2026-01-01_0300", "2026-01-02_0300", "2026-01-03_0300"):
+        (root / "mi-app" / old).mkdir()
+    for var in ("DATA_BACKUP_REPO", "DATA_BACKUP_TOKEN", "DATA_BACKUP_RECIPIENTS"):
+        monkeypatch.delenv(var, raising=False)
+    monkeypatch.setenv("DATA_BACKUP_DIR", str(root))
+    monkeypatch.setenv("DATA_BACKUP_FOLDER", "mi-app")
+    monkeypatch.setenv("DATA_BACKUP_KEEP", "2")
+    status = backup.run()
+    assert status["ok"], status
+    snap = root / status["folder"]
+    assert status["path"] == str(snap) and "commit" not in status
+    left = sorted(p.name for p in (root / "mi-app").iterdir())
+    assert left == [".gitkeep", "2026-01-03_0300", snap.name, "notas"]
+    dump_parts = sorted(snap.glob("postgres_app.pgdump.age.part-*"))
+    assert decrypt(dump_parts, identity) == bytes(range(256)) * 400
+    assert not list(root.rglob("*.partial"))
+
+
+def test_local_dir_must_exist(fake_dump, key, tmp_path, monkeypatch):
+    _, public = key
+    monkeypatch.setenv("DATA_BACKUP_DIR", str(tmp_path / "no-existe"))
+    monkeypatch.setenv("DATA_BACKUP_RECIPIENTS", public)
+    with pytest.MonkeyPatch.context() as m:
+        m.setattr(backup.cache, "set", lambda *a, **k: None)
+        status = backup.run(upload_to_github=False)
+    assert not status["ok"] and "no existe" in status["error"]
+
+
+@pytest.mark.django_db
 def test_upload_makes_one_commit_with_every_file(fake_dump, key, monkeypatch):
     _, public = key
     monkeypatch.setenv("DATA_BACKUP_REPO", "me/data-backup")
@@ -101,9 +139,9 @@ def test_upload_makes_one_commit_with_every_file(fake_dump, key, monkeypatch):
 
 @pytest.mark.django_db
 def test_without_configuration_it_fails_and_records_the_error(fake_dump, monkeypatch):
-    for var in ("DATA_BACKUP_REPO", "DATA_BACKUP_TOKEN"):
+    for var in ("DATA_BACKUP_DIR", "DATA_BACKUP_REPO", "DATA_BACKUP_TOKEN"):
         monkeypatch.delenv(var, raising=False)
-    with pytest.raises(CommandError, match="DATA_BACKUP_REPO"):
+    with pytest.raises(CommandError, match="DATA_BACKUP_DIR"):
         call_command("backup_to_data_backup")
     assert backup.last_status()["ok"] is False
 

@@ -3,21 +3,24 @@
 {% block content %}
 <div class="card card-body">
   <h2>Copia de seguridad</h2>
-  <p>La base de datos y los ficheros de la app, cifrados con age y en partes de 20 MB, se suben a
-     <code>{{ repo|default:"(DATA_BACKUP_REPO sin configurar)" }}</code>, carpeta <code>{{ folder }}</code>.
+  <p>La base de datos y los ficheros de la app, cifrados con age y en partes de 20 MB.
+     {% if dir %}Se guardan en <code>{{ dir }}/{{ folder }}</code> (la carpeta data-backup) y se conservan las
+       {{ keep }} últimas.{% endif %}
+     {% if repo %}Se suben también al repo <code>{{ repo }}</code>, carpeta <code>{{ folder }}</code>.{% endif %}
      {% if cron %}Programada: <code>{{ cron }}</code>.{% else %}No está programada (<code>DATA_BACKUP_CRON</code>).{% endif %}</p>
   {% if not configured %}
-    <p class="text-danger">Faltan <code>DATA_BACKUP_REPO</code> y <code>DATA_BACKUP_TOKEN</code> en el entorno de la app.</p>
+    <p class="text-danger">Falta <code>DATA_BACKUP_DIR</code> (la carpeta data-backup montada en el contenedor) en el
+       entorno de la app.</p>
   {% endif %}
   <form method="post">{% csrf_token %}
-    <button type="submit" class="btn btn-primary" {% if not configured %}disabled{% endif %}>Hacer copia y subirla</button>
+    <button type="submit" class="btn btn-primary" {% if not configured %}disabled{% endif %}>Hacer copia ahora</button>
   </form>
   <h3 class="mt-4">Última copia</h3>
   {% if last %}
     <ul>
       <li>Empezó: {{ last.started }} ({{ last.seconds }} s)</li>
       {% if last.ok %}
-        <li>Resultado: correcta — <a href="{{ last.url }}" target="_blank" rel="noopener">{{ last.folder }}</a></li>
+        <li>Resultado: correcta — {% if last.url %}<a href="{{ last.url }}" target="_blank" rel="noopener">{{ last.folder }}</a>{% else %}<code>{{ last.path|default:last.folder }}</code>{% endif %}</li>
         {% for name, info in last.files.items %}<li><code>{{ name }}</code>: {{ info.bytes|filesizeformat }} en {{ info.parts }} partes</li>{% endfor %}
       {% else %}
         <li class="text-danger">Error: {{ last.error }}</li>

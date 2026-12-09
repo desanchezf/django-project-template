@@ -25,7 +25,16 @@ x-backend: &backend
     APP_NAME: {{ app_name }}
     DATABASE_URL: ${DATABASE_URL:-postgres://{{ app_module }}:{{ app_module }}@db:5432/{{ app_module }}}
     REDIS_URL: ${REDIS_URL:-redis://cache:6379/0}
+    # Copia de seguridad diaria en la carpeta data-backup (common/backup.py): se conservan las 2 últimas.
+    # DATA_BACKUP_CRON vacía en .env la desactiva.
+    DATA_BACKUP_DIR: /data-backup
+    DATA_BACKUP_CRON: ${DATA_BACKUP_CRON-0 4 * * *}
   networks: [default, hub]
+  # media: ficheros de la app (MEDIA_ROOT), en un volumen Docker. data-backup: la carpeta del repo data-backup, al
+  # lado de este (DATA_BACKUP_HOST_DIR para otra).
+  volumes:
+    - media:/app/media
+    - ${DATA_BACKUP_HOST_DIR:-../data-backup}:/data-backup
   depends_on:
     db: {condition: service_healthy, required: false}
     cache: {condition: service_healthy, required: false}
@@ -103,3 +112,4 @@ networks:
 volumes:
   db_data:
   cache_data:
+  media:

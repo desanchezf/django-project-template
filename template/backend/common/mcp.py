@@ -129,11 +129,22 @@ def _writable(serializer_class) -> tuple[dict, list[str]]:
     return props, required
 
 
+def _internal_host() -> str:
+    """Un host que ALLOWED_HOSTS acepta: el de APIRequestFactory ('testserver') solo vale en los tests, y la
+    paginación lo valida al construir los enlaces next/previous."""
+    from django.conf import settings
+
+    for host in settings.ALLOWED_HOSTS:
+        if host and host != "*":
+            return host.lstrip(".")
+    return "localhost"
+
+
 def _call_view(viewset, actions: dict, user, method: str, *, pk=None, data=None, query=None):
     """Ejecuta el viewset como una petición de la API, en nombre de `user`."""
     from rest_framework.test import APIRequestFactory, force_authenticate
 
-    factory = APIRequestFactory()
+    factory = APIRequestFactory(SERVER_NAME=_internal_host())
     path = "/mcp/resource/" + (f"{pk}/" if pk is not None else "")
     request = getattr(factory, method)(path, data=data if method != "get" else query, format="json" if data else None)
     force_authenticate(request, user=user)

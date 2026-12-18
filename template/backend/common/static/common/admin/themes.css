@@ -1467,23 +1467,23 @@
 }
 
 [data-palette="grafito"][data-mode="light"][data-app="peripatos"] {
-  --primary-soft: #eeeaff;
-  --on-primary-soft: #5a3fc4;
-  --link: #5a3fc4;
-  --accent: #c6b8ff;
-  --chart-2: #c6b8ff;
-  --chart-4: #5a3fc4;
+  --primary-soft: #dff3ff;
+  --on-primary-soft: #0b6b96;
+  --link: #0b6b96;
+  --accent: #7fd4ff;
+  --chart-2: #7fd4ff;
+  --chart-4: #0b6b96;
 }
 
 [data-palette="grafito"][data-mode="dark"][data-app="peripatos"] {
-  --primary: #c6b8ff;
-  --primary-soft: #29243f;
-  --on-primary-soft: #c6b8ff;
-  --link: #c6b8ff;
-  --accent: #c6b8ff;
-  --focus: #c6b8ff;
-  --chart-1: #c6b8ff;
-  --chart-4: #eeeaff;
+  --primary: #7fd4ff;
+  --primary-soft: #13303e;
+  --on-primary-soft: #7fd4ff;
+  --link: #7fd4ff;
+  --accent: #7fd4ff;
+  --focus: #7fd4ff;
+  --chart-1: #7fd4ff;
+  --chart-4: #dff3ff;
 }
 
 [data-palette="grafito"][data-mode="light"][data-app="zero-toil"] {

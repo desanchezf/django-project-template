@@ -25,6 +25,10 @@ uvx ruff check . && uvx ruff format --check .
 
 - El usuario es el `sub` del token OIDC (`request.user.sub`, un `common.auth.HubUser`). Los modelos del usuario
   heredan de `common.models.OwnedModel` (`owner_sub`) y las vistas de `common.api.OwnerScopedViewSet`.
-- Las llamadas a modelos van por `common.llm` (`ask_json`, `get_llm().chat(...)`), que usa `AduanaAdapter`:
-  `POST {ADUANA_URL}/api/chat` con la clave de la app y el token del usuario en `X-User-Token`.
+- Las llamadas a modelos van por `common.llm` (`ask_json`, `get_llm().chat(...)`), que usa `OllamaAdapter`:
+  `POST {OLLAMA_URL}/api/chat` al Ollama nativo del host. La app `assistant` (admin → Asistente) gestiona los
+  modelos (predeterminado de chat y de visión; acción «Añadir los modelos instalados en Ollama»), los prompts
+  (sistema, reglas y sugerencias; se crean con el texto del código y se pueden editar o restaurar) y el registro de
+  cada llamada: métricas en claro (usuario, origen, modelo, tokens, latencia) y conversación cifrada con
+  `ASSISTANT_LOG_SECRET_KEY`. El usuario ve su uso en la pestaña «Uso» del Asistente (`GET /api/assistant/usage/`).
   En tests: `common.llm.set_llm(FakeAdapter([...]))` o la fixture `fake_llm`.

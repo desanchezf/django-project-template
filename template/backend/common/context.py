@@ -1,7 +1,7 @@
 """Contexto de la petición (o de la tarea) en curso: id de petición, `sub` y token del usuario.
 
 Lo fija `RequestContextMiddleware` en cada petición HTTP; en tareas en segundo plano se fija con `acting_as`,
-para que los logs lleven el `sub` y el adaptador de aduana reenvíe el token del usuario.
+para que los logs y el registro de llamadas al modelo (app `assistant`) lleven el `sub` del usuario.
 """
 
 import contextvars

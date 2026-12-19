@@ -1,5 +1,6 @@
 """Asistente de la app: chat en el que el modelo usa las herramientas de la app (`<app>/mcp_tools.py`), de lectura y
-de escritura, a través de aduana. `POST /api/assistant/`.
+de escritura, con el modelo de Ollama elegido. `POST /api/assistant/`. Los prompts (sistema, reglas, sugerencias)
+se editan en el admin (app `assistant`) y cada llamada queda registrada en `assistant.LLMRequest`.
 
 Sin estado en el servidor: el frontal manda la conversación (mensajes de usuario y del asistente) y recibe la
 respuesta y los pasos (herramientas llamadas, con su resultado). Cada herramienta se ejecuta en nombre del usuario
@@ -24,6 +25,9 @@ from rest_framework import serializers, status
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
+from assistant import prompts, usage
+from assistant.views import chat_models
+
 from . import mcp
 from .llm import LLMUnavailable, get_llm
 
@@ -33,16 +37,7 @@ MAX_ROUNDS = 8  # vueltas modelo → herramientas por mensaje
 MAX_HISTORY = 20  # mensajes de la conversación que se mandan al modelo
 MAX_RESULT = 6000  # caracteres del resultado de una herramienta que ve el modelo
 
-RULES = """Reglas:
-- Usa las herramientas para consultar los datos en vez de suponerlos, y para crear o cambiar lo que pida el usuario.
-- Para editar o borrar algo necesitas su id: llama tú mismo a listar_ (con buscar) para obtenerlo. Nunca adivines un
-  id ni le pidas al usuario que use herramientas.
-- borrar_ no borra: deja el borrado pendiente y el usuario lo confirma con un botón. Dile que lo confirme en la
-  pantalla; nunca digas que está borrado.
-- Si una herramienta devuelve un error, corrige la llamada y repítela; si no puedes, di que no se ha hecho y por qué.
-- Nunca digas que has creado, cambiado o borrado algo si la herramienta no lo ha confirmado.
-- No inventes datos que el usuario no haya dado: si falta algo obligatorio, pregúntalo.
-- Responde en español, breve."""
+RULES = prompts.RULES  # compatibilidad: el texto vigente es prompts.get("reglas")
 
 
 # --- Validación de argumentos ---------------------------------------------------------------------------------------
@@ -97,9 +92,8 @@ def llm_tools() -> list[dict]:
 
 
 def system_prompt() -> str:
-    app = mcp.PROMPTS.get("sistema")
     today = timezone.localdate()
-    return "\n\n".join(filter(None, [app.text if app else "", RULES, f"Hoy es {today.isoformat()}."]))
+    return "\n\n".join(filter(None, [prompts.get("sistema"), prompts.get("reglas"), f"Hoy es {today.isoformat()}."]))
 
 
 CONFIRM_SALT = "common.assistant.confirm"
@@ -128,14 +122,19 @@ def run_tool(user, name: str, arguments) -> tuple[str, bool, dict | None]:
     return text[:MAX_RESULT], False, None
 
 
-def chat(user, history: list[dict], llm=None) -> dict:
+def chat(user, history: list[dict], llm=None, model: str | None = None) -> dict:
     """Responde al último mensaje de `history` ([{"role": "user"|"assistant", "content": str}])."""
     llm = llm or get_llm()
+    with usage.as_source("asistente"):
+        return _chat(user, history, llm, model)
+
+
+def _chat(user, history: list[dict], llm, model: str | None) -> dict:
     tools = llm_tools()
     messages = [{"role": "system", "content": system_prompt()}, *history[-MAX_HISTORY:]]
     steps = []
     for _ in range(MAX_ROUNDS):
-        reply = llm.chat_tools(messages, tools, temperature=0.2)
+        reply = llm.chat_tools(messages, tools, temperature=0.2, **({"model": model} if model else {}))
         calls = reply.get("tool_calls") or []
         if not calls:
             answer = reply.get("content", "").strip()
@@ -183,6 +182,12 @@ class _Message(serializers.Serializer):
 
 class _Chat(serializers.Serializer):
     messages = _Message(many=True, allow_empty=False)
+    model = serializers.CharField(max_length=200, required=False, allow_blank=True)
+
+    def validate_model(self, value):
+        if value and value not in {m["name"] for m in chat_models()}:
+            raise serializers.ValidationError("Ese modelo no está activo.")
+        return value
 
     def validate_messages(self, value):
         if value[-1]["role"] != "user":
@@ -193,15 +198,18 @@ class _Chat(serializers.Serializer):
 class AssistantView(APIView):
     def get(self, request):
         """Preguntas de ejemplo para la pantalla (el prompt MCP «sugerencias» de la app, una por línea)."""
-        p = mcp.PROMPTS.get("sugerencias")
-        suggestions = [line.strip() for line in (p.text if p else "").splitlines() if line.strip()]
+        suggestions = [line.strip() for line in prompts.get("sugerencias").splitlines() if line.strip()]
         return Response({"suggestions": suggestions})
 
     def post(self, request):
         data = _Chat(data=request.data)
         data.is_valid(raise_exception=True)
         try:
-            result = chat(request.user, [dict(m) for m in data.validated_data["messages"]])
+            result = chat(
+                request.user,
+                [dict(m) for m in data.validated_data["messages"]],
+                model=data.validated_data.get("model") or None,
+            )
         except LLMUnavailable as exc:
             return Response(
                 {"detail": f"El modelo de IA no está disponible: {exc}"}, status=status.HTTP_503_SERVICE_UNAVAILABLE

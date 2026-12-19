@@ -146,6 +146,11 @@ code, kbd, pre, samp, .readonly, td.field-id { font-family: var(--adm-font-mono)
 }
 .app-header .nav-link { color: var(--ink-muted); border-radius: var(--adm-r-pill); padding-inline: 14px; }
 .app-header .nav-link:hover { color: var(--ink); background: var(--surface-2); }
+/* Botón al frontal (sync.py → _app_link.html): el favicon de la app */
+.app-header .ds-admin-front { display: inline-flex; align-items: center; padding: 6px 10px; }
+.app-header .ds-admin-front img { display: block; border-radius: 25%; }
+.app-header .ds-admin-user { color: var(--ink); font-weight: 500; cursor: default; }
+.app-header .ds-admin-user:hover { background: none; }
 .app-header .navbar-nav .nav-item .btn,
 .app-header .navbar-nav .nav-link[data-lte-toggle] { border-radius: var(--adm-r-pill); }
 

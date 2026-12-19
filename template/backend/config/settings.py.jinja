@@ -44,6 +44,7 @@ INSTALLED_APPS = [
     "django_celery_beat",
 {%- endif %}
     "common.apps.CommonConfig",
+    "assistant.apps.AssistantConfig",
     "{{ app_module }}.apps.AppConfig",
 ]
 
@@ -168,12 +169,14 @@ REST_FRAMEWORK = {
     "PAGE_SIZE": 50,
 }
 
-# --- LLM: siempre a través de aduana --------------------------------------------------------------------------
-# common.llm.ports.LLMPort es el puerto; AduanaAdapter el único adaptador real. Se reenvía el token del usuario.
-LLM_ADAPTER = env("LLM_ADAPTER", default="common.llm.adapters.AduanaAdapter")
-ADUANA_URL = env("ADUANA_URL", default="").rstrip("/")
-ADUANA_API_KEY = env("ADUANA_API_KEY", default="")
-ADUANA_TIMEOUT = env.int("ADUANA_TIMEOUT", default=300)
+# --- LLM: Ollama nativo en el host ----------------------------------------------------------------------------
+# common.llm.ports.LLMPort es el puerto; OllamaAdapter el adaptador real. Modelos, prompts y registro de uso: app
+# `assistant` (admin). LLM_MODEL y LLM_VISION_MODEL son los predeterminados si no hay modelos dados de alta.
+LLM_ADAPTER = env("LLM_ADAPTER", default="common.llm.adapters.OllamaAdapter")
+OLLAMA_URL = env("OLLAMA_URL", default="http://host.docker.internal:11434").rstrip("/")
+LLM_TIMEOUT = env.int("LLM_TIMEOUT", default=300)
+# Clave con la que se cifra la conversación registrada (assistant.LLMRequest). Vacía: solo métricas
+ASSISTANT_LOG_SECRET_KEY = env("ASSISTANT_LOG_SECRET_KEY", default="")
 LLM_MODEL = env("LLM_MODEL", default="qwen2.5:7b")
 LLM_VISION_MODEL = env("LLM_VISION_MODEL", default="qwen2.5vl:7b")
 LLM_MAX_TOKENS = env.int("LLM_MAX_TOKENS", default=2048)

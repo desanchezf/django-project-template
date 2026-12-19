@@ -2,6 +2,7 @@ from django.conf import settings
 from django.contrib import admin
 from django.urls import include, path
 
+from assistant.views import ModelsView, UsageView
 from common import views as common_views
 from common.assistant import AssistantView, ConfirmView
 from common.mcp import MCPView
@@ -17,6 +18,8 @@ urlpatterns = [
     path("mcp", MCPView.as_view(), name="mcp"),
     path("api/assistant/", AssistantView.as_view(), name="assistant"),
     path("api/assistant/confirm/", ConfirmView.as_view(), name="assistant-confirm"),
+    path("api/assistant/models/", ModelsView.as_view(), name="assistant-models"),
+    path("api/assistant/usage/", UsageView.as_view(), name="assistant-usage"),
     path("api/", include("{{ app_module }}.urls")),
 ]
 

@@ -5,7 +5,7 @@ Junto con [frontend-template](https://github.com/desanchezf/frontend-template) g
 del hub.
 
 ```sh
-# En la raíz del repo de la app (genera backend/, compose.yaml, hub.yaml, .env.example y el CI del backend)
+# En la raíz del repo de la app (genera backend/, docker-compose.yml, hub.yaml, .env.example y el CI del backend)
 copier copy --trust gh:desanchezf/django-project-template .
 copier copy --trust gh:desanchezf/frontend-template .
 # Más adelante, para traer cambios de las plantillas:
@@ -30,15 +30,18 @@ Se aplica en la raíz del repo (no en `backend/`) porque GitHub solo lee los wor
 ## Contrato del hub que cumple lo generado
 
 - Configuración 100 % por entorno, con `.env.example` documentado.
-- `GET /health`: base de datos, Redis (si hay `REDIS_URL`) y aduana (si hay `ADUANA_URL`); 503 si alguna falla.
+- `GET /health`: base de datos y Redis (si hay `REDIS_URL`), 503 si alguna falla; y Ollama, que sale `error` si no
+  responde pero no tumba la app.
   `GET /health/live` para el healthcheck del contenedor.
 - `GET /metrics` en formato Prometheus (django-prometheus y métricas de LLM).
 - Logs JSON a stdout (Django, Gunicorn y Celery), con `request_id` y `user_sub`.
 - Login OIDC (Authentik): la API valida el JWT con el JWKS del emisor; el usuario es el `sub` y cada app guarda su
   `Profile` local. El admin entra con un cliente OIDC confidencial (grupo `hub-admins`) o con usuario local.
-- LLM solo a través de aduana: puerto `LLMPort` y adaptador `AduanaAdapter`, que reenvía el token del usuario.
+- LLM: puerto `LLMPort` y adaptador `OllamaAdapter` (Ollama nativo del host). La app `assistant` gestiona modelos,
+  prompts y el registro de uso (métricas y conversación cifrada con `ASSISTANT_LOG_SECRET_KEY`); pestaña «Uso» en el
+  Asistente del frontend.
 - `hub.yaml` con nombre, descripción, icono y tema.
-- `compose.yaml` con el perfil `standalone` (Postgres y Redis propios); sin él, la app usa la red `hub` de platform.
+- `docker-compose.yml` con el perfil `standalone` (Postgres y Redis propios); sin él, la app usa la red `hub` de platform.
 - Copia de seguridad propia en la carpeta data-backup (`common/backup.py`, montada en `/data-backup`): `pg_dump` y
   ficheros, cifrados con age y en partes de 20 MB; se conservan las 2 últimas. Diaria a las 4:00 (`DATA_BACKUP_CRON`),
   desde `/admin/backup/` o con `manage.py backup_to_data_backup`. Variables `DATA_BACKUP_*`, documentadas en el módulo.

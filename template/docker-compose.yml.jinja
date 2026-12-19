@@ -2,7 +2,7 @@
 #
 #   Standalone (su propio Postgres y Redis, sin platform):
 #     COMPOSE_PROFILES=standalone HUB_NETWORK_EXTERNAL=false docker compose up -d --build
-#   Dentro del hub (Postgres, Redis, MinIO, Authentik y aduana de platform, en la red externa `hub`):
+#   Dentro del hub (Postgres, Redis, MinIO y Authentik de platform, en la red externa `hub`):
 #     docker compose up -d --build
 #
 # Los servicios `db` y `cache` solo existen con el perfil standalone; en el hub se usan `postgres` y `redis`
@@ -30,6 +30,8 @@ x-backend: &backend
     DATA_BACKUP_DIR: /data-backup
     DATA_BACKUP_CRON: ${DATA_BACKUP_CRON-0 4 * * *}
   networks: [default, hub]
+  # Ollama corre en el host (macOS): host.docker.internal no existe en colima sin esto
+  extra_hosts: ["host.docker.internal:host-gateway"]
   # media: ficheros de la app (MEDIA_ROOT), en un volumen Docker. data-backup: la carpeta del repo data-backup, al
   # lado de este (DATA_BACKUP_HOST_DIR para otra).
   volumes:

@@ -2,7 +2,7 @@ from . import context
 
 
 class RequestContextMiddleware:
-    """Pone un id a cada petición (o respeta X-Request-ID) y guarda el bearer token para reenviarlo a aduana."""
+    """Pone un id a cada petición (o respeta X-Request-ID) y guarda el bearer token del usuario."""
 
     def __init__(self, get_response):
         self.get_response = get_response

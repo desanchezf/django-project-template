@@ -10,25 +10,26 @@ def test_health_ok_with_database(client):
     assert body["status"] == "ok"
     assert body["checks"]["database"]["status"] == "ok"
     assert body["checks"]["redis"]["status"] == "skipped"
-    assert body["checks"]["aduana"]["status"] == "skipped"
+    assert body["checks"]["ollama"]["status"] == "skipped"
 
 
 @pytest.mark.django_db
 @responses.activate
-def test_health_checks_aduana(client, settings):
-    settings.ADUANA_URL = "http://aduana:8080"
-    responses.get("http://aduana:8080/login", status=200)
-    assert client.get("/health").json()["checks"]["aduana"]["status"] == "ok"
+def test_health_checks_ollama(client, settings):
+    settings.OLLAMA_URL = "http://ollama:11434"
+    responses.get("http://ollama:11434/api/version", json={"version": "0.40"})
+    assert client.get("/health").json()["checks"]["ollama"]["status"] == "ok"
 
 
 @pytest.mark.django_db
 @responses.activate
-def test_health_503_when_aduana_down(client, settings):
-    settings.ADUANA_URL = "http://aduana:8080"
-    responses.get("http://aduana:8080/login", status=502)
+def test_health_stays_200_when_ollama_is_down(client, settings):
+    """Ollama corre fuera de docker: sin él solo fallan las funciones con IA, la app sigue sana."""
+    settings.OLLAMA_URL = "http://ollama:11434"
+    responses.get("http://ollama:11434/api/version", status=502)
     resp = client.get("/health")
-    assert resp.status_code == 503
-    assert resp.json()["checks"]["aduana"]["status"] == "error"
+    assert resp.status_code == 200
+    assert resp.json()["checks"]["ollama"]["status"] == "error"
 
 
 @pytest.mark.django_db

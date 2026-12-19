@@ -17,7 +17,8 @@ def _clean(settings):
     settings.OIDC_ISSUER = ISSUER
     settings.OIDC_AUDIENCE = [AUDIENCE]
     settings.AUTH_DEV_SUB = ""
-    settings.ADUANA_URL = ""
+    settings.OLLAMA_URL = ""
+    settings.ASSISTANT_LOG_SECRET_KEY = "test-log-key"
     settings.REDIS_URL = ""
     cache.clear()
     yield

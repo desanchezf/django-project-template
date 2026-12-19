@@ -1,0 +1,16 @@
+{% extends "admin/change_list.html" %}
+{% block result_list %}
+  {% if not log_encrypted %}
+    <p class="errornote">ASSISTANT_LOG_SECRET_KEY no está configurada: se guardan las métricas, pero no la conversación.</p>
+  {% endif %}
+  {% if usage_totals %}
+    <p style="margin:0 0 1em">
+      <strong>{{ usage_totals.requests }}</strong> peticiones ·
+      <strong>{{ usage_totals.prompt|default:0 }}</strong> tokens de entrada ·
+      <strong>{{ usage_totals.completion|default:0 }}</strong> de salida ·
+      latencia media <strong>{{ usage_totals.latency|default:0|floatformat:0 }} ms</strong> ·
+      <strong>{{ usage_totals.tps|default:0|floatformat:1 }}</strong> tokens/s
+    </p>
+  {% endif %}
+  {{ block.super }}
+{% endblock %}

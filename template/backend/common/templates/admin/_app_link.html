@@ -1,0 +1,13 @@
+{% load static %}{# Botón al frontal (design-system/sync.py; no editar a mano). #}
+<template id="ds-admin-front"><li class="nav-item"><a class="nav-link ds-admin-front" href="{{ site_url|default:'/' }}" title="Ir a la app" aria-label="Ir a la app"><img src="{% static 'common/admin/favicon.svg' %}" alt="" width="22" height="22"></a></li></template>
+<template id="ds-admin-user"><li class="nav-item"><span class="nav-link ds-admin-user" title="Sesión iniciada como {{ request.user.get_username }}">{{ request.user.get_username }}</span></li></template>
+<script>
+  (function (front, who) {
+    var nav = document.querySelector("#jazzy-navbar .navbar-nav.ms-auto");
+    if (!nav) return;
+    if (front) nav.prepend(front.content.cloneNode(true));
+    // El nombre, justo antes del menú de usuario de Jazzmin (que solo enseña un icono)
+    var menu = document.getElementById("jazzy-usermenu");
+    if (who && menu && menu.parentElement) menu.parentElement.before(who.content.cloneNode(true));
+  })(document.getElementById("ds-admin-front"), document.getElementById("ds-admin-user"));
+</script>

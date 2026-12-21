@@ -87,10 +87,12 @@ class Command(BaseCommand):
                 continue
             model = apps.get_model(rule["model"])
             got, want = model._default_manager.count(), expected[old_label.lower()]
-            ok = got == want
+            # De más no es un fallo: son filas creadas aquí después de la migración (tareas, uso de la app).
+            ok = got >= want
             bad += not ok
-            mark = self.style.SUCCESS("OK") if ok else self.style.ERROR("DIFERENTE")
-            self.stdout.write(f"  {mark} {old_label} -> {model._meta.label}: {got} / {want}")
+            mark = self.style.SUCCESS("OK") if ok else self.style.ERROR("FALTAN")
+            extra = f" (+{got - want} locales)" if got > want else ""
+            self.stdout.write(f"  {mark} {old_label} -> {model._meta.label}: {got} / {want}{extra}")
         if bad:
-            raise CommandError(f"{bad} modelos no cuadran con el MANIFEST")
+            raise CommandError(f"{bad} modelos tienen menos filas que el MANIFEST")
         self.stdout.write(self.style.SUCCESS("Todos los modelos cuadran con el MANIFEST"))

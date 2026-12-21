@@ -1,0 +1,95 @@
+"""Login local (AUTH_MODE=local): usuario y contraseña de Django, sin IdP (modo standalone).
+
+`POST /api/auth/login/` comprueba la contraseña y devuelve un token firmado con SECRET_KEY (HS256) con los mismos
+claims que el de OIDC: `sub`, `preferred_username`, `name`, `email` y `groups`. La API lo valida en
+`common.auth.OIDCBearerAuthentication`, así el resto de la app no distingue un modo del otro.
+
+El `sub` del usuario es el de su perfil local (HUB_PROFILE_MODEL con el mismo `username`): así un usuario local ve
+los datos que ya tenía con su cuenta del hub. `manage.py ensure_user <usuario> --sub <sub>` deja hecho ese enlace;
+sin perfil, el sub es `local-<id>`. Los superusuarios de Django están en OIDC_ADMIN_GROUP (son administradores).
+"""
+
+from datetime import timedelta
+
+import jwt
+from django.apps import apps
+from django.conf import settings
+from django.contrib.auth import authenticate
+from django.http import Http404
+from django.utils import timezone
+from rest_framework import serializers
+from rest_framework.permissions import AllowAny
+from rest_framework.response import Response
+from rest_framework.throttling import AnonRateThrottle
+from rest_framework.views import APIView
+
+ISSUER = "local"
+ALGORITHM = "HS256"
+
+
+def enabled() -> bool:
+    return settings.AUTH_MODE == "local"
+
+
+def sub_for(user) -> str:
+    Profile = apps.get_model(settings.HUB_PROFILE_MODEL)
+    profile = Profile.objects.filter(username=user.get_username()).order_by("pk").first()
+    return profile.sub if profile else f"local-{user.pk}"
+
+
+def issue_token(user) -> tuple[str, int]:
+    """Token y su caducidad (epoch) para un usuario de Django ya autenticado."""
+    now = timezone.now()
+    exp = now + timedelta(hours=settings.AUTH_LOCAL_TOKEN_HOURS)
+    claims = {
+        "iss": ISSUER,
+        "aud": settings.APP_NAME,
+        "sub": sub_for(user),
+        "preferred_username": user.get_username(),
+        "name": user.get_full_name() or user.get_username(),
+        "email": user.email or "",
+        "groups": [settings.OIDC_ADMIN_GROUP] if user.is_superuser else [],
+        "iat": int(now.timestamp()),
+        "exp": int(exp.timestamp()),
+    }
+    return jwt.encode(claims, settings.SECRET_KEY, algorithm=ALGORITHM), claims["exp"]
+
+
+def decode_token(token: str) -> dict:
+    """Claims de un token local válido; lanza jwt.InvalidTokenError si no."""
+    return jwt.decode(
+        token,
+        settings.SECRET_KEY,
+        algorithms=[ALGORITHM],
+        audience=settings.APP_NAME,
+        issuer=ISSUER,
+        options={"require": ["exp", "sub"]},
+    )
+
+
+class LoginThrottle(AnonRateThrottle):
+    rate = "10/min"
+
+
+class _Login(serializers.Serializer):
+    username = serializers.CharField()
+    password = serializers.CharField(trim_whitespace=False)
+
+
+class LoginView(APIView):
+    """Usuario y contraseña → token de la API. Solo con AUTH_MODE=local (si no, 404)."""
+
+    authentication_classes: list = []
+    permission_classes = [AllowAny]
+    throttle_classes = [LoginThrottle]
+
+    def post(self, request):
+        if not enabled():
+            raise Http404
+        data = _Login(data=request.data)
+        data.is_valid(raise_exception=True)
+        user = authenticate(request, **data.validated_data)
+        if user is None or not user.is_active:
+            return Response({"detail": "Usuario o contraseña incorrectos."}, status=400)
+        token, exp = issue_token(user)
+        return Response({"access_token": token, "expires_at": exp})

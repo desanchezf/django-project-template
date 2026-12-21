@@ -16,6 +16,7 @@ AUDIENCE = "test-client"
 def _clean(settings):
     settings.OIDC_ISSUER = ISSUER
     settings.OIDC_AUDIENCE = [AUDIENCE]
+    settings.AUTH_MODE = "oidc"
     settings.AUTH_DEV_SUB = ""
     settings.OLLAMA_URL = ""
     settings.ASSISTANT_LOG_SECRET_KEY = "test-log-key"

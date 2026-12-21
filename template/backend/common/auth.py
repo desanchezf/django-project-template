@@ -1,4 +1,5 @@
-"""Autenticación de la API con el token OIDC (JWT) que emite el IdP de platform (Authentik).
+"""Autenticación de la API con el token OIDC (JWT) que emite el IdP de platform (Authentik) o, con AUTH_MODE=local,
+con el que emite la propia app tras el login con usuario y contraseña (common/local_auth.py).
 
 El frontend hace el login (Authorization Code + PKCE) y manda `Authorization: Bearer <access_token>`. Aquí se
 valida la firma con el JWKS del emisor, el emisor, la audiencia y la caducidad. El usuario de la petición es un
@@ -135,7 +136,12 @@ class OIDCBearerAuthentication(authentication.BaseAuthentication):
             raise exceptions.AuthenticationFailed("Cabecera Authorization mal formada")
         token = auth[1].decode()
         try:
-            claims = decode_token(token)
+            if settings.AUTH_MODE == "local":
+                from .local_auth import decode_token as decode_local
+
+                claims = decode_local(token)
+            else:
+                claims = decode_token(token)
         except jwt.PyJWKClientError as exc:
             logger.warning("no se pudo obtener el JWKS", extra={"error": str(exc)})
             raise exceptions.AuthenticationFailed("No se pudo validar el token") from exc

@@ -23,7 +23,9 @@ uvx ruff check . && uvx ruff format --check .
 
 ## Usuarios y LLM
 
-- El usuario es el `sub` del token OIDC (`request.user.sub`, un `common.auth.HubUser`). Los modelos del usuario
+- El usuario es el `sub` del token (`request.user.sub`, un `common.auth.HubUser`): el de OIDC o, con
+  `AUTH_MODE=local`, el del login con usuario y contraseña (`common/local_auth.py`, usuarios con
+  `manage.py ensure_user`). Los modelos del usuario
   heredan de `common.models.OwnedModel` (`owner_sub`) y las vistas de `common.api.OwnerScopedViewSet`.
 - Las llamadas a modelos van por `common.llm` (`ask_json`, `get_llm().chat(...)`), que usa `OllamaAdapter`:
   `POST {OLLAMA_URL}/api/chat` al Ollama nativo del host. La app `assistant` (admin → Asistente) gestiona los

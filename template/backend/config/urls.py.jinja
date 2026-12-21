@@ -5,6 +5,7 @@ from django.urls import include, path
 from assistant.views import ModelsView, UsageView
 from common import views as common_views
 from common.assistant import AssistantView, ConfirmView
+from common.local_auth import LoginView
 from common.mcp import MCPView
 
 urlpatterns = [
@@ -15,6 +16,7 @@ urlpatterns = [
     path("admin/", admin.site.urls),
     path("oidc/", include("mozilla_django_oidc.urls")),
     path("api/me/", common_views.MeView.as_view(), name="me"),
+    path("api/auth/login/", LoginView.as_view(), name="auth-login"),
     path("mcp", MCPView.as_view(), name="mcp"),
     path("api/assistant/", AssistantView.as_view(), name="assistant"),
     path("api/assistant/confirm/", ConfirmView.as_view(), name="assistant-confirm"),

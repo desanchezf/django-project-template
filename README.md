@@ -37,6 +37,10 @@ Se aplica en la raíz del repo (no en `backend/`) porque GitHub solo lee los wor
 - Logs JSON a stdout (Django, Gunicorn y Celery), con `request_id` y `user_sub`.
 - Login OIDC (Authentik): la API valida el JWT con el JWKS del emisor; el usuario es el `sub` y cada app guarda su
   `Profile` local. El admin entra con un cliente OIDC confidencial (grupo `hub-admins`) o con usuario local.
+- Login local (`AUTH_MODE=local`, el de por defecto en standalone): usuario y contraseña de Django en
+  `POST /api/auth/login/`, que devuelve un token con los mismos claims que el de OIDC (`common/local_auth.py`). Los
+  usuarios se crean con `manage.py ensure_user <usuario> --password … [--superuser] [--sub <sub>]` (orq: `./orq
+  users`); `--sub` los enlaza con el perfil que ya tiene sus datos.
 - LLM: puerto `LLMPort` y adaptador `OllamaAdapter` (Ollama nativo del host). La app `assistant` gestiona modelos,
   prompts y el registro de uso (métricas y conversación cifrada con `ASSISTANT_LOG_SECRET_KEY`); pestaña «Uso» en el
   Asistente del frontend.

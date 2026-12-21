@@ -135,8 +135,11 @@ OIDC_JWKS_URL = env("OIDC_JWKS_URL", default=f"{OIDC_ISSUER}/jwks/" if OIDC_ISSU
 OIDC_ALGORITHMS = env.list("OIDC_ALGORITHMS", default=["RS256", "ES256"])
 OIDC_LEEWAY_SECONDS = env.int("OIDC_LEEWAY_SECONDS", default=30)
 HUB_PROFILE_MODEL = "{{ app_module }}.Profile"
-# Solo con DEBUG=1: las peticiones sin token se tratan como este `sub` (modo standalone sin IdP).
-AUTH_DEV_SUB = env("AUTH_DEV_SUB", default="") if DEBUG else ""
+# Login del frontend: "oidc" (IdP de platform), "local" (usuario y contraseña de Django: common/local_auth.py y
+# `manage.py ensure_user`) o "dev" (sin login: las peticiones sin token son de AUTH_DEV_SUB, solo con DEBUG=1).
+AUTH_MODE = env("AUTH_MODE", default="oidc")
+AUTH_LOCAL_TOKEN_HOURS = env.int("AUTH_LOCAL_TOKEN_HOURS", default=12)
+AUTH_DEV_SUB = env("AUTH_DEV_SUB", default="") if DEBUG and AUTH_MODE == "dev" else ""
 
 # Admin (Jazzmin): login con un cliente OIDC confidencial propio. Sin él, usuario y contraseña locales
 # (ADMIN_USERNAME / ADMIN_PASSWORD, ver `manage.py ensure_admin`).

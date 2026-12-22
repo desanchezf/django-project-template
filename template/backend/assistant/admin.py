@@ -9,7 +9,7 @@ from django.shortcuts import redirect
 from django.utils.html import format_html
 
 from . import crypto
-from .models import LLMModel, LLMRequest, Prompt
+from .models import Conversation, LLMModel, LLMRequest, Prompt
 
 
 @admin.register(LLMModel)
@@ -151,3 +151,30 @@ class LLMRequestAdmin(admin.ModelAdmin):
         response.context_data["usage_totals"] = totals
         response.context_data["log_encrypted"] = crypto.enabled()
         return response
+
+
+@admin.register(Conversation)
+class ConversationAdmin(admin.ModelAdmin):
+    """Solo lectura: las conversaciones son de cada usuario y se gestionan desde el frontal."""
+
+    list_display = ("__str__", "owner_sub", "message_count", "updated_at")
+    search_fields = ("title", "owner_sub")
+    readonly_fields = ("owner_sub", "title", "messages_view", "created_at", "updated_at")
+    exclude = ("messages", "confirms")
+
+    @admin.display(description="mensajes")
+    def message_count(self, obj):
+        return len(obj.messages)
+
+    @admin.display(description="conversación")
+    def messages_view(self, obj):
+        return format_html(
+            "<pre style='white-space:pre-wrap'>{}</pre>",
+            "\n\n".join(f"{m.get('role')}: {m.get('content')}" for m in obj.messages),
+        )
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False

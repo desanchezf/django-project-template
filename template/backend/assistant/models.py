@@ -94,3 +94,33 @@ class LLMRequest(models.Model):
 
     def __str__(self):
         return f"{self.model} · {self.created_at:%Y-%m-%d %H:%M}"
+
+
+class Conversation(models.Model):
+    """Conversación con el asistente de un usuario, para retomarla. Los mensajes van tal cual los pinta el frontal
+    (texto, pasos de las herramientas, avisos); `confirms` es el estado de los borrados pendientes por token."""
+
+    owner_sub = models.CharField("usuario (sub)", max_length=255, db_index=True)
+    title = models.CharField("título", max_length=200, blank=True)
+    messages = models.JSONField("mensajes", default=list, blank=True)
+    confirms = models.JSONField("confirmaciones", default=dict, blank=True)
+    # Texto de los mensajes en minúsculas, para buscar sin recorrer el JSON
+    search_text = models.TextField(blank=True, editable=False)
+    created_at = models.DateTimeField("creada", auto_now_add=True)
+    updated_at = models.DateTimeField("actualizada", auto_now=True, db_index=True)
+
+    class Meta:
+        ordering = ["-updated_at"]
+        verbose_name = "conversación"
+        verbose_name_plural = "conversaciones"
+
+    def __str__(self):
+        return self.title or f"Conversación {self.pk}"
+
+    def save(self, *args, **kwargs):
+        texts = [str(m.get("content", "")) for m in self.messages if isinstance(m, dict)]
+        self.search_text = "\n".join([self.title, *texts]).lower()
+        if not self.title:
+            first = next((t for m, t in zip(self.messages, texts, strict=False) if m.get("role") == "user"), "")
+            self.title = " ".join(first.split())[:80]
+        super().save(*args, **kwargs)

@@ -92,3 +92,50 @@ def test_admin_pages_render_and_decrypt(admin_client, settings):
     assert detail.status_code == 200 and "secreto" in detail.content.decode()
     assert admin_client.get("/admin/assistant/prompt/").status_code == 200
     assert admin_client.get("/admin/assistant/llmmodel/").status_code == 200
+
+
+# --- Conversaciones guardadas ------------------------------------------------------------------------------------
+
+
+@pytest.mark.django_db
+def test_conversations_are_saved_listed_searched_and_private(api):
+    from assistant.models import Conversation
+
+    msgs = [
+        {"role": "user", "content": "¿Cuánto gasté   en gasolina?"},
+        {"role": "assistant", "content": "120 €", "steps": [{"tool": "listar", "write": False}]},
+    ]
+    r = api.post("/api/assistant/conversations/", {"messages": msgs, "confirms": {}}, format="json")
+    assert r.status_code == 201
+    cid = r.json()["id"]
+    assert r.json()["title"] == "¿Cuánto gasté en gasolina?"
+    Conversation.objects.create(owner_sub="otro", messages=[{"role": "user", "content": "gasolina ajena"}])
+
+    rows = api.get("/api/assistant/conversations/").json()
+    assert [c["id"] for c in rows] == [cid] and rows[0]["messages"] == 2
+    assert api.get("/api/assistant/conversations/?q=GASOLINA").json()[0]["id"] == cid
+    assert api.get("/api/assistant/conversations/?q=nada").json() == []
+
+    detail = api.get(f"/api/assistant/conversations/{cid}/").json()
+    assert detail["messages"][1]["steps"] == [{"tool": "listar", "write": False}]
+
+    other = Conversation.objects.get(owner_sub="otro")
+    assert api.get(f"/api/assistant/conversations/{other.pk}/").status_code == 404
+    assert api.delete(f"/api/assistant/conversations/{other.pk}/").status_code == 404
+
+
+@pytest.mark.django_db
+def test_conversation_patch_keeps_a_chosen_title_and_delete_removes_it(api):
+    from assistant.models import Conversation
+
+    cid = api.post(
+        "/api/assistant/conversations/", {"messages": [{"role": "user", "content": "Hola"}]}, format="json"
+    ).json()["id"]
+    api.patch(f"/api/assistant/conversations/{cid}/", {"title": "  Gastos  "}, format="json")
+    more = [{"role": "user", "content": "Hola"}, {"role": "assistant", "content": "¿Qué tal?"}]
+    url = f"/api/assistant/conversations/{cid}/"
+    body = api.patch(url, {"messages": more, "confirms": {"tok": "done"}}, format="json").json()
+    assert body["title"] == "Gastos" and body["confirms"] == {"tok": "done"} and len(body["messages"]) == 2
+    assert api.patch(url, {"messages": [{"role": "x"}]}, format="json").status_code == 400
+    assert api.delete(f"/api/assistant/conversations/{cid}/").status_code == 204
+    assert not Conversation.objects.exists()

@@ -5,6 +5,7 @@ from django.urls import include, path
 from assistant.views import ConversationsView, ConversationView, ModelsView, UsageView
 from common import views as common_views
 from common.assistant import AssistantView, ConfirmView
+from common.attachments import AttachmentView
 from common.local_auth import LoginView
 from common.mcp import MCPView
 
@@ -19,6 +20,7 @@ urlpatterns = [
     path("api/auth/login/", LoginView.as_view(), name="auth-login"),
     path("mcp", MCPView.as_view(), name="mcp"),
     path("api/assistant/", AssistantView.as_view(), name="assistant"),
+    path("api/assistant/attachments/", AttachmentView.as_view(), name="assistant-attachments"),
     path("api/assistant/confirm/", ConfirmView.as_view(), name="assistant-confirm"),
     path("api/assistant/models/", ModelsView.as_view(), name="assistant-models"),
     path("api/assistant/usage/", UsageView.as_view(), name="assistant-usage"),

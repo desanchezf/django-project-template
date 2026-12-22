@@ -118,7 +118,17 @@ class Conversation(models.Model):
         return self.title or f"Conversación {self.pk}"
 
     def save(self, *args, **kwargs):
-        texts = [str(m.get("content", "")) for m in self.messages if isinstance(m, dict)]
+        # Texto de cada mensaje y nombres de sus adjuntos (el texto de los adjuntos no entra en la búsqueda)
+        texts = [
+            " ".join(
+                [
+                    str(m.get("content", "")),
+                    *(str(a.get("name", "")) for a in m.get("attachments") or [] if isinstance(a, dict)),
+                ]
+            ).strip()
+            for m in self.messages
+            if isinstance(m, dict)
+        ]
         self.search_text = "\n".join([self.title, *texts]).lower()
         if not self.title:
             first = next((t for m, t in zip(self.messages, texts, strict=False) if m.get("role") == "user"), "")

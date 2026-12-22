@@ -36,6 +36,8 @@ logger = logging.getLogger(__name__)
 MAX_ROUNDS = 8  # vueltas modelo → herramientas por mensaje
 MAX_HISTORY = 20  # mensajes de la conversación que se mandan al modelo
 MAX_RESULT = 6000  # caracteres del resultado de una herramienta que ve el modelo
+MAX_CONTEXT = 5 * 20_000 + 2_000  # hasta 5 adjuntos (common/attachments.MAX_CHARS) con su cabecera
+CONTEXT_MESSAGES = 6  # mensajes recientes que llevan el texto de sus adjuntos; los anteriores, solo el nombre
 
 RULES = prompts.RULES  # compatibilidad: el texto vigente es prompts.get("reglas")
 
@@ -122,8 +124,24 @@ def run_tool(user, name: str, arguments) -> tuple[str, bool, dict | None]:
     return text[:MAX_RESULT], False, None
 
 
+def model_messages(history: list[dict]) -> list[dict]:
+    """La conversación tal como la ve el modelo: el texto de los adjuntos (`context`, ver common/attachments.py)
+    va detrás del mensaje en los recientes; en los anteriores solo se nombran, para no llenar el contexto."""
+    history = history[-MAX_HISTORY:]
+    out = []
+    for i, m in enumerate(history):
+        content = m["content"]
+        names = ", ".join(f"«{a.get('name', '')}»" for a in m.get("attachments") or [])
+        if m.get("context") and i >= len(history) - CONTEXT_MESSAGES:
+            content = f"{content}\n\n{m['context']}"
+        elif names:
+            content = f"{content}\n\n[Adjuntos: {names}; su contenido ya no está en la conversación]"
+        out.append({"role": m["role"], "content": content})
+    return out
+
+
 def chat(user, history: list[dict], llm=None, model: str | None = None) -> dict:
-    """Responde al último mensaje de `history` ([{"role": "user"|"assistant", "content": str}])."""
+    """Responde al último mensaje de `history` ([{"role": "user"|"assistant", "content": str, "context"?: str}])."""
     llm = llm or get_llm()
     with usage.as_source("asistente"):
         return _chat(user, history, llm, model)
@@ -131,7 +149,7 @@ def chat(user, history: list[dict], llm=None, model: str | None = None) -> dict:
 
 def _chat(user, history: list[dict], llm, model: str | None) -> dict:
     tools = llm_tools()
-    messages = [{"role": "system", "content": system_prompt()}, *history[-MAX_HISTORY:]]
+    messages = [{"role": "system", "content": system_prompt()}, *model_messages(history)]
     steps = []
     for _ in range(MAX_ROUNDS):
         reply = llm.chat_tools(messages, tools, temperature=0.2, **({"model": model} if model else {}))
@@ -175,9 +193,17 @@ def _not_saved(steps: list[dict]) -> list[dict]:
     ]
 
 
+class _Attachment(serializers.Serializer):
+    name = serializers.CharField(max_length=200)
+    kind = serializers.CharField(max_length=20, required=False, allow_blank=True)
+
+
 class _Message(serializers.Serializer):
     role = serializers.ChoiceField(choices=["user", "assistant"])
-    content = serializers.CharField(max_length=8000, trim_whitespace=False)
+    content = serializers.CharField(max_length=8000, trim_whitespace=False, allow_blank=True)
+    # Texto de los adjuntos del mensaje (lo devuelve POST /api/assistant/attachments/) y sus nombres
+    context = serializers.CharField(max_length=MAX_CONTEXT, required=False, allow_blank=True, trim_whitespace=False)
+    attachments = _Attachment(many=True, required=False)
 
 
 class _Chat(serializers.Serializer):
@@ -192,6 +218,8 @@ class _Chat(serializers.Serializer):
     def validate_messages(self, value):
         if value[-1]["role"] != "user":
             raise serializers.ValidationError("El último mensaje tiene que ser del usuario.")
+        if not value[-1]["content"].strip() and not value[-1].get("context"):
+            raise serializers.ValidationError("El mensaje está vacío.")
         return value
 
 
@@ -207,7 +235,7 @@ class AssistantView(APIView):
         try:
             result = chat(
                 request.user,
-                [dict(m) for m in data.validated_data["messages"]],
+                [json.loads(json.dumps(m)) for m in data.validated_data["messages"]],
                 model=data.validated_data.get("model") or None,
             )
         except LLMUnavailable as exc:

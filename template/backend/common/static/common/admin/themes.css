@@ -1518,6 +1518,7 @@
   --font-display: "Urbanist", system-ui, sans-serif;
   --font-body: "Urbanist", system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --font-system: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --radius-hairline: 1px;
   --radius-xs: 4px;
   --radius-tag: 6px;

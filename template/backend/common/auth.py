@@ -144,8 +144,9 @@ class OIDCBearerAuthentication(authentication.BaseAuthentication):
         try:
             if settings.AUTH_MODE == "local":
                 from .local_auth import decode_token as decode_local
+                from .local_auth import refresh_groups
 
-                claims = decode_local(token)
+                claims = refresh_groups(decode_local(token))
             else:
                 claims = decode_token(token)
         except jwt.PyJWKClientError as exc:

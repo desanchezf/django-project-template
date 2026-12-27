@@ -76,6 +76,17 @@ def decode_token(token: str) -> dict:
     )
 
 
+def refresh_groups(claims: dict) -> dict:
+    """Los grupos se leen del usuario de Django en cada petición: hacer staff o quitarlo vale al momento, sin
+    esperar a que caduque el token. Un usuario desactivado o borrado deja de valer."""
+    from django.contrib.auth import get_user_model
+
+    user = get_user_model().objects.filter(username=claims.get("preferred_username", "")).first()
+    if user is None or not user.is_active:
+        raise jwt.InvalidTokenError("el usuario ya no existe o está desactivado")
+    return {**claims, "groups": groups_for(user)}
+
+
 class LoginThrottle(AnonRateThrottle):
     rate = "10/min"
 

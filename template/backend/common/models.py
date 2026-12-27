@@ -28,3 +28,53 @@ class OwnedModel(models.Model):
 
     class Meta:
         abstract = True
+
+
+class Notice(OwnedModel):
+    """Aviso que el LLM genera leyendo los datos del usuario (common/notices.py)."""
+
+    class Level(models.TextChoices):
+        INFO = "info", "Información"
+        WARN = "warn", "Atención"
+        NEG = "neg", "Urgente"
+
+    title = models.CharField("título", max_length=200)
+    detail = models.TextField("detalle", blank=True)
+    level = models.CharField("nivel", max_length=8, choices=Level.choices, default=Level.INFO)
+    link = models.CharField("enlace", max_length=200, blank=True, help_text="Ruta del frontal donde resolverlo.")
+    created_at = models.DateTimeField("generado", auto_now_add=True)
+    dismissed_at = models.DateTimeField("descartado", null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "pk"]
+        verbose_name = "aviso"
+        verbose_name_plural = "avisos"
+
+    def __str__(self):
+        return self.title
+
+
+class NoticeSettings(OwnedModel):
+    """Cada cuánto se generan los avisos de un usuario (por defecto, la cadencia del proyecto)."""
+
+    class Unit(models.TextChoices):
+        MINUTES = "minutes", "minutos"
+        HOURS = "hours", "horas"
+        DAYS = "days", "días"
+        WEEKS = "weeks", "semanas"
+
+    enabled = models.BooleanField("activos", default=True)
+    cadence_value = models.PositiveIntegerField("cada", default=1)
+    cadence_unit = models.CharField("unidad", max_length=8, choices=Unit.choices, default=Unit.DAYS)
+    last_run_at = models.DateTimeField("última generación", null=True, blank=True)
+    next_run_at = models.DateTimeField("próxima generación", null=True, blank=True)
+    running = models.BooleanField("generando", default=False)
+    last_error = models.TextField("último error", blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["owner_sub"], name="notice_settings_owner_unique")]
+        verbose_name = "ajustes de avisos"
+        verbose_name_plural = "ajustes de avisos"
+
+    def __str__(self):
+        return f"{self.owner_sub}: cada {self.cadence_value} {self.get_cadence_unit_display()}"

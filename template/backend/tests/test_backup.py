@@ -150,7 +150,7 @@ def test_schedule_from_cron(monkeypatch):
     from common.backup_schedule import beat_schedule
 
     monkeypatch.delenv("DATA_BACKUP_CRON", raising=False)
-    assert beat_schedule() == {}
+    assert list(beat_schedule()) == ["notices-tick"]
     monkeypatch.setenv("DATA_BACKUP_CRON", "30 3 * * *")
     entry = beat_schedule()["data-backup"]
     assert entry["task"] == "common.tasks.backup_to_data_backup"

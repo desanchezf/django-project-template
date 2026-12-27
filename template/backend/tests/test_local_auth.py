@@ -51,6 +51,20 @@ def test_staff_user_is_staff_but_not_admin(local):
 
 
 @pytest.mark.django_db
+def test_staff_change_applies_without_logging_in_again(local):
+    call_command("ensure_user", "ana", password="secreta-4")
+    client = APIClient()
+    client.credentials(HTTP_AUTHORIZATION=f"Bearer {_login('ana', 'secreta-4').json()['access_token']}")
+    assert client.get("/api/me/").json()["is_staff"] is False
+
+    get_user_model().objects.filter(username="ana").update(is_staff=True)
+    assert client.get("/api/me/").json()["is_staff"] is True
+
+    get_user_model().objects.filter(username="ana").update(is_active=False)
+    assert client.get("/api/me/").status_code == 401
+
+
+@pytest.mark.django_db
 def test_wrong_password_and_disabled_mode(local, settings):
     call_command("ensure_user", "david", password="secreta-1")
     assert _login("david", "otra").status_code == 400

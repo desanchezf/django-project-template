@@ -4,10 +4,13 @@ En el hub solo entran al admin los administradores (grupo OIDC `hub-admins` o el
 se filtra por usuario como en apps-hub: el `owner_sub` se ve y se exporta como una columna más.
 """
 
+from django.contrib import admin
 from django.db import models
 from import_export import resources
 from import_export.admin import ImportExportModelAdmin
 from import_export.formats.base_formats import CSV
+
+from .models import Notice, NoticeSettings
 
 
 class ReadOnlyAdminMixin:
@@ -38,3 +41,16 @@ class CsvImportExportAdmin(ImportExportModelAdmin):
         if getattr(self, "resource_classes", None):
             return self.resource_classes
         return [csv_resource_for(self.model)]
+
+
+@admin.register(Notice)
+class NoticeAdmin(admin.ModelAdmin):
+    list_display = ["title", "level", "owner_sub", "created_at", "dismissed_at"]
+    list_filter = ["level"]
+    search_fields = ["title", "detail"]
+
+
+@admin.register(NoticeSettings)
+class NoticeSettingsAdmin(admin.ModelAdmin):
+    list_display = ["owner_sub", "enabled", "cadence_value", "cadence_unit", "last_run_at", "next_run_at", "running"]
+    readonly_fields = ["last_run_at", "running", "last_error"]

@@ -2,6 +2,7 @@
 
     manage.py ensure_user david --password '...' --sub <sub del hub>
     manage.py ensure_user admin --password '...' --superuser
+    manage.py ensure_user david --password '...' --staff   (gestiona el contenido de la app sin ser superusuario)
 
 La contraseña también puede llegar por la variable de entorno ENSURE_USER_PASSWORD (así no queda en el historial ni
 en la lista de procesos). `--sub` enlaza el usuario con el perfil local de ese `sub` (HUB_PROFILE_MODEL), que es lo
@@ -24,19 +25,21 @@ class Command(BaseCommand):
         parser.add_argument("username")
         parser.add_argument("--password", default=None, help="por defecto, ENSURE_USER_PASSWORD")
         parser.add_argument("--superuser", action="store_true", help="superusuario (admin de Django y de la app)")
+        parser.add_argument("--staff", action="store_true", help="staff: entra al admin y gestiona el contenido")
         parser.add_argument("--sub", default="", help="sub del perfil local con el que se enlaza")
         parser.add_argument("--email", default="")
         parser.add_argument("--name", default="", help="nombre que se muestra")
 
     @transaction.atomic
-    def handle(self, *args, username, password, superuser, sub, email, name, **options):
+    def handle(self, *args, username, password, superuser, staff, sub, email, name, **options):
         password = password or os.environ.get("ENSURE_USER_PASSWORD", "")
         if not password:
             raise CommandError("Falta la contraseña (--password o ENSURE_USER_PASSWORD)")
         User = get_user_model()
         user, created = User.objects.get_or_create(username=username)
         user.is_active = True
-        user.is_staff = user.is_superuser = superuser
+        user.is_superuser = superuser
+        user.is_staff = superuser or staff
         if email:
             user.email = email
         if name:

@@ -37,6 +37,15 @@ def sub_for(user) -> str:
     return profile.sub if profile else f"local-{user.pk}"
 
 
+def groups_for(user) -> list[str]:
+    """Grupos del token: superusuario → administrador del hub; staff → gestiona el contenido de la app."""
+    if user.is_superuser:
+        return [settings.OIDC_ADMIN_GROUP]
+    if user.is_staff:
+        return [getattr(settings, "OIDC_STAFF_GROUP", "hub-staff")]
+    return []
+
+
 def issue_token(user) -> tuple[str, int]:
     """Token y su caducidad (epoch) para un usuario de Django ya autenticado."""
     now = timezone.now()
@@ -48,7 +57,7 @@ def issue_token(user) -> tuple[str, int]:
         "preferred_username": user.get_username(),
         "name": user.get_full_name() or user.get_username(),
         "email": user.email or "",
-        "groups": [settings.OIDC_ADMIN_GROUP] if user.is_superuser else [],
+        "groups": groups_for(user),
         "iat": int(now.timestamp()),
         "exp": int(exp.timestamp()),
     }

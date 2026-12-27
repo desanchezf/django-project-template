@@ -41,7 +41,13 @@ class HubUser:
         """Administrador del hub: está en el grupo OIDC_ADMIN_GROUP del IdP (el mismo que da acceso al admin)."""
         return settings.OIDC_ADMIN_GROUP in (self.claims.get("groups") or [])
 
-    is_staff = is_superuser = is_admin
+    is_superuser = is_admin
+
+    @property
+    def is_staff(self) -> bool:
+        """Staff: gestiona el contenido de la app (grupo OIDC_STAFF_GROUP) sin ser administrador; el admin también."""
+        staff_group = getattr(settings, "OIDC_STAFF_GROUP", "hub-staff")
+        return self.is_admin or staff_group in (self.claims.get("groups") or [])
 
     @property
     def pk(self) -> str:

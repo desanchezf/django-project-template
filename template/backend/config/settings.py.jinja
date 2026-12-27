@@ -146,6 +146,7 @@ AUTH_DEV_SUB = env("AUTH_DEV_SUB", default="") if DEBUG and AUTH_MODE == "dev" e
 OIDC_RP_CLIENT_ID = env("OIDC_ADMIN_CLIENT_ID", default="")
 OIDC_RP_CLIENT_SECRET = env("OIDC_ADMIN_CLIENT_SECRET", default="")
 OIDC_ADMIN_GROUP = env("OIDC_ADMIN_GROUP", default="hub-admins")
+OIDC_STAFF_GROUP = env("OIDC_STAFF_GROUP", default="hub-staff")  # gestiona el contenido sin ser administrador
 # Endpoints de Authentik a partir del emisor (https://<host>/application/o/<slug>/); se pueden fijar a mano.
 _authentik = OIDC_ISSUER.split("/application/o/")[0] + "/application/o" if OIDC_ISSUER else ""
 OIDC_OP_AUTHORIZATION_ENDPOINT = env("OIDC_AUTHORIZATION_ENDPOINT", default=f"{_authentik}/authorize/")

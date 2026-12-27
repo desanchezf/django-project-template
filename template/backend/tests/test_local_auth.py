@@ -36,7 +36,18 @@ def test_superuser_is_admin(local):
     assert user.is_superuser and user.is_staff
     client = APIClient()
     client.credentials(HTTP_AUTHORIZATION=f"Bearer {_login('admin', 'secreta-2').json()['access_token']}")
-    assert client.get("/api/me/").json()["is_admin"] is True
+    me = client.get("/api/me/").json()
+    assert me["is_admin"] is True and me["is_staff"] is True
+
+
+@pytest.mark.django_db
+def test_staff_user_is_staff_but_not_admin(local):
+    call_command("ensure_user", "david", password="secreta-3", staff=True)
+    client = APIClient()
+    client.credentials(HTTP_AUTHORIZATION=f"Bearer {_login('david', 'secreta-3').json()['access_token']}")
+    me = client.get("/api/me/").json()
+    assert me["is_staff"] is True
+    assert me["is_admin"] is False
 
 
 @pytest.mark.django_db
@@ -64,3 +75,13 @@ def test_ensure_user_moves_the_username_to_the_given_sub():
     call_command("ensure_user", "david", password="x", sub="nuevo")
     assert Profile.objects.get(sub="nuevo").username == "david"
     assert Profile.objects.get(sub="viejo").username == ""
+
+
+@pytest.mark.django_db
+def test_ensure_user_staff_flag():
+    call_command("ensure_user", "david", "--password", "x", "--staff")
+    user = get_user_model().objects.get(username="david")
+    assert user.is_staff and not user.is_superuser
+    call_command("ensure_user", "david", "--password", "x")
+    user.refresh_from_db()
+    assert not user.is_staff

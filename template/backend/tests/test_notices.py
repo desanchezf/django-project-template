@@ -110,3 +110,22 @@ def test_percentages_keep_only_the_whole_part():
         "La lectura está en un 4 % y lleva 3,5 días"
     )
     assert notices._whole_percents("Al 80,9%") == "Al 80%"
+
+
+def test_far_done_and_contradictory_notices_are_dropped():
+    from datetime import date
+
+    from common.notices import _clean
+
+    today = date(2026, 12, 27)
+    items = [
+        {"title": "ITV del coche", "detail": "Vence el 15/04/2027."},  # a más de 30 días
+        {"title": "Seguro", "detail": "Vence el 10 de enero de 2027."},  # dentro de 30 días
+        {"title": "Copia de seguridad", "detail": "La tarea ya está completada."},
+        {"title": "Revisión pendiente", "detail": "La revisión no está completada desde el 01/12/2026."},
+        {"title": "Recordatorio vencido", "detail": "Vence el 05/01/2027."},  # el título contradice el detalle
+        {"title": "Sin fecha", "detail": "Faltan registros de esta semana."},
+        {"title": "Factura atrasada", "detail": "Debía pagarse el 2026-12-20; la siguiente, el 2027-06-01."},
+    ]
+    titles = [n["title"] for n in _clean(items, today)]
+    assert titles == ["Seguro", "Revisión pendiente", "Sin fecha", "Factura atrasada"]

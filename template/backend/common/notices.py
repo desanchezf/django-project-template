@@ -18,7 +18,7 @@ los repita si nada ha cambiado.
 import logging
 import re
 from dataclasses import dataclass, field
-from datetime import timedelta
+from datetime import date, timedelta
 
 from django.db import transaction
 from django.utils import timezone
@@ -124,12 +124,14 @@ def build_messages(data: str, dismissed: list[str]) -> list[dict]:
         "Nada de avisos genéricos ni de felicitaciones. Si todo está en orden, devuelve una lista vacía.",
         "Una fecha a más de 30 días no es un aviso, salvo que ya haya pasado. No avises de lo que no existe "
         "(si no hay CVs, entrenos o registros, el aviso es que faltan, no que estén viejos). "
-        "Si no puedes justificar un aviso con un dato concreto de abajo, no lo escribas.",
+        "Si no puedes justificar un aviso con un dato concreto de abajo, no lo escribas. "
+        "No avises de lo que ya está hecho: tareas completadas, recordatorios cumplidos o problemas resueltos.",
         f"Como mucho {MAX_NOTICES} avisos, ordenados de más a menos urgente. Escribe en español.",
         "level: neg si es urgente o ya está vencido, warn si conviene atenderlo pronto, info para el resto.",
         "title: una frase corta con el objeto concreto (p. ej. el vehículo o la tarea). detail: una o dos frases "
         "con las cifras o fechas de los datos que lo justifican. No te inventes datos. "
-        "Los porcentajes, solo con la parte entera (4 %, no 4.27928 %).",
+        "Los porcentajes, solo con la parte entera (4 %, no 4.27928 %). "
+        "El título y el detalle dicen lo mismo: no pongas «vencido» en el título si el detalle da una fecha futura.",
         f"link: la pantalla donde resolverlo, una de estas rutas o vacío:\n{links}",
     ]
     if CONFIG.focus:
@@ -153,10 +155,59 @@ def _whole_percents(text: str) -> str:
     return _PERCENT.sub(r"\1\2", text)
 
 
-def _clean(items) -> list[dict]:
+FAR_AHEAD = timedelta(days=30)
+MONTHS = {
+    m: i + 1
+    for i, m in enumerate(
+        "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre".split()
+    )
+}
+_DMY = re.compile(r"\b(\d{1,2})/(\d{1,2})/(\d{2}|\d{4})\b")
+_ISO = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b")
+_WORDS = re.compile(r"\b(\d{1,2}) de (" + "|".join(MONTHS) + r")(?: de(?:l)? (\d{4}))?", re.IGNORECASE)
+_DONE = re.compile(
+    r"(?<!no )\b(?:ya )?(?:est[áa]n?|fue(?:ron)?|ha(?:n)? sido|se ha(?:n)?)\s+"
+    r"(?:completad|terminad|finalizad|resuelt|cumplid|hech)[oa]s?\b",
+    re.IGNORECASE,
+)
+_OVERDUE = re.compile(r"\b(?:vencid|caducad|atrasad|pasad)[oa]s?\b", re.IGNORECASE)
+
+
+def _dates(text: str, today: date) -> list[date]:
+    """Las fechas que aparecen en el texto (31/12/2026, 2026-12-31, 31 de diciembre [de 2026])."""
+    found = []
+    for d, m, y in _DMY.findall(text):
+        found.append((int(y) + (2000 if len(y) == 2 else 0), int(m), int(d)))
+    found += [(int(y), int(m), int(d)) for y, m, d in _ISO.findall(text)]
+    found += [(int(y) if y else today.year, MONTHS[m.lower()], int(d)) for d, m, y in _WORDS.findall(text)]
+    out = []
+    for y, m, d in found:
+        try:
+            out.append(date(y, m, d))
+        except ValueError:
+            continue
+    return out
+
+
+def _useless(title: str, detail: str, today: date) -> bool:
+    """Lo que el modelo escribe aunque las reglas lo prohíben: todo a más de 30 días, algo ya hecho, o un título
+    que contradice el detalle (vencido con todas las fechas en el futuro)."""
+    text = f"{title} {detail}"
+    if _DONE.search(text):
+        return True
+    dates = _dates(text, today)
+    if dates and all(d > today + FAR_AHEAD for d in dates):
+        return True
+    return bool(dates and _OVERDUE.search(title) and all(d > today for d in dates))
+
+
+def _clean(items, today: date | None = None) -> list[dict]:
+    today = today or timezone.localdate()
     out = []
     for item in items if isinstance(items, list) else []:
         if not isinstance(item, dict) or not str(item.get("title", "")).strip():
+            continue
+        if _useless(str(item["title"]), str(item.get("detail") or ""), today):
             continue
         level = item.get("level") if item.get("level") in Notice.Level.values else Notice.Level.INFO
         link = str(item.get("link") or "").strip()

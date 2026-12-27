@@ -3,10 +3,35 @@ from celery import shared_task
 from common import backup
 
 
+def _size(status: dict) -> str:
+    total = sum(f.get("bytes", 0) for f in (status.get("files") or {}).values())
+    return f"{total / 1024 / 1024:.1f} MB" if total else "—"
+
+
 # Sin límite de tiempo: la copia de una base de datos grande tarda minutos (pg_dump, cifrado y subida).
 @shared_task(name="common.tasks.backup_to_data_backup", time_limit=None, soft_time_limit=None)
 def backup_to_data_backup() -> dict:
-    return backup.run()
+    from common import notifications
+
+    status = backup.run()
+    if status.get("ok"):
+        where = ", ".join(x for x in (status.get("path"), status.get("url")) if x) or "—"
+        notifications.notify(
+            "Copia de seguridad",
+            f"Copia de seguridad hecha ({_size(status)})",
+            f"Carpeta {status.get('folder')}, en {status.get('seconds')} s.\nDestino: {where}",
+            level="success",
+            data=status,
+        )
+    else:
+        notifications.notify(
+            "Copia de seguridad",
+            "Falló la copia de seguridad",
+            status.get("error") or "Error desconocido",
+            level="error",
+            data=status,
+        )
+    return status
 
 
 @shared_task(name="common.tasks.notices_tick", ignore_result=True)
@@ -20,10 +45,24 @@ def notices_tick() -> None:
 
 @shared_task(name="common.tasks.generate_notices", ignore_result=True)
 def generate_notices(owner_sub: str) -> None:
-    from common import notices
+    from common import notices, notifications
     from common.llm import LLMBadResponse, LLMUnavailable
 
     try:
-        notices.generate(owner_sub)
-    except LLMUnavailable, LLMBadResponse:
-        pass  # queda en last_error y se reintenta en la siguiente vuelta
+        created = notices.generate(owner_sub)
+    except (LLMUnavailable, LLMBadResponse) as exc:
+        # queda en last_error y se reintenta en la siguiente vuelta
+        notifications.notify(
+            "Avisos con IA", "No se pudieron generar los avisos", str(exc), level="error", owner_sub=owner_sub
+        )
+        return
+    lines = "\n".join(f"• {n.title}" + (f": {n.detail}" if n.detail else "") for n in created)
+    notifications.notify(
+        "Avisos con IA",
+        f"Avisos generados: {len(created)}" if created else "Avisos revisados: todo en orden",
+        lines or "El modelo no ha encontrado nada que avisar en tus datos.",
+        level="info",
+        data={"avisos": [n.title for n in created]},
+        link="avisos",
+        owner_sub=owner_sub,
+    )

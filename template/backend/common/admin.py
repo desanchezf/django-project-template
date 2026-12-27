@@ -10,7 +10,7 @@ from import_export import resources
 from import_export.admin import ImportExportModelAdmin
 from import_export.formats.base_formats import CSV
 
-from .models import Notice, NoticeSettings
+from .models import Notice, NoticeSettings, TaskNotification
 
 
 class ReadOnlyAdminMixin:
@@ -54,3 +54,10 @@ class NoticeAdmin(admin.ModelAdmin):
 class NoticeSettingsAdmin(admin.ModelAdmin):
     list_display = ["owner_sub", "enabled", "cadence_value", "cadence_unit", "last_run_at", "next_run_at", "running"]
     readonly_fields = ["last_run_at", "running", "last_error"]
+
+
+@admin.register(TaskNotification)
+class TaskNotificationAdmin(admin.ModelAdmin):
+    list_display = ["title", "source", "level", "owner_sub", "created_at", "read_at"]
+    list_filter = ["level", "source"]
+    search_fields = ["title", "message"]

@@ -78,3 +78,32 @@ class NoticeSettings(OwnedModel):
 
     def __str__(self):
         return f"{self.owner_sub}: cada {self.cadence_value} {self.get_cadence_unit_display()}"
+
+
+class TaskNotification(OwnedModel):
+    """Lo que hacen las tareas periódicas (common/notifications.py): avisos generados, copias de seguridad, quinielas,
+    recordatorios enviados, errores… Se listan en «Notificaciones» y cada una tiene su detalle."""
+
+    class Level(models.TextChoices):
+        INFO = "info", "Información"
+        SUCCESS = "success", "Correcto"
+        WARN = "warn", "Atención"
+        ERROR = "error", "Error"
+
+    source = models.CharField("origen", max_length=80, help_text="La tarea que la generó.")
+    level = models.CharField("nivel", max_length=8, choices=Level.choices, default=Level.INFO)
+    title = models.CharField("título", max_length=200)
+    message = models.TextField("detalle", blank=True)
+    data = models.JSONField("datos", default=dict, blank=True)
+    link = models.CharField("enlace", max_length=200, blank=True, help_text="Ruta del frontal relacionada.")
+    created_at = models.DateTimeField("alta", auto_now_add=True, db_index=True)
+    read_at = models.DateTimeField("leída", null=True, blank=True)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        indexes = [models.Index(fields=["owner_sub", "read_at"])]
+        verbose_name = "notificación"
+        verbose_name_plural = "notificaciones"
+
+    def __str__(self):
+        return self.title

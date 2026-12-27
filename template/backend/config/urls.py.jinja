@@ -18,6 +18,7 @@ urlpatterns = [
     path("oidc/", include("mozilla_django_oidc.urls")),
     path("api/me/", common_views.MeView.as_view(), name="me"),
     path("api/notices/", include("common.notices_views")),
+    path("api/notifications/", include("common.notifications_views")),
     path("api/auth/login/", LoginView.as_view(), name="auth-login"),
     path("mcp", MCPView.as_view(), name="mcp"),
     path("api/assistant/", AssistantView.as_view(), name="assistant"),

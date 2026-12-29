@@ -31,6 +31,7 @@ def test_ollama_adapter_calls_ollama_and_records_the_request(settings):
         assert ask_json([{"role": "user", "content": "hola"}], llm=OllamaAdapter()) == {"ok": True}
     body = json.loads(responses.calls[0].request.body)
     assert body["format"] == "json" and body["stream"] is False and body["model"] == settings.LLM_MODEL
+    assert body["think"] is False  # sin razonamiento: no gasta el límite de tokens antes de responder
     r = LLMRequest.objects.get()
     assert (r.user_sub, r.source, r.status, r.prompt_tokens, r.completion_tokens) == (
         "user-1",

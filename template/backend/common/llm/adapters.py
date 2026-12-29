@@ -43,6 +43,7 @@ class OllamaAdapter:
         body = {
             "model": model,
             "stream": False,
+            "think": settings.LLM_THINK,
             "options": {"num_predict": max_tokens or settings.LLM_MAX_TOKENS},
             "messages": [
                 {
@@ -126,6 +127,7 @@ class OllamaAdapter:
             "stream": False,
             "messages": messages,
             "tools": tools,
+            "think": settings.LLM_THINK,
             "options": {"num_predict": max_tokens or settings.LLM_MAX_TOKENS, "num_ctx": settings.LLM_NUM_CTX},
         }
         if temperature is not None:

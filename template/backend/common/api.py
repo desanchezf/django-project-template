@@ -1,7 +1,6 @@
 """Piezas de la API comunes a todas las apps.
 
-Misma interfaz que `core.api` de apps-hub (para portar vistas sin reescribirlas), pero el propietario es el `sub`
-de OIDC (`owner_sub`) en vez de una FK al usuario compartido.
+El propietario de cada fila es el `sub` de OIDC (`owner_sub`), no una FK a un usuario compartido.
 """
 
 from rest_framework import mixins, serializers, viewsets

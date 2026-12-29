@@ -86,11 +86,6 @@ use_celery:
   help: ¿Tareas en segundo plano con Celery (worker + beat)?
   default: false
 
-with_apps_hub_import:
-  type: bool
-  help: ¿Incluir el comando import_from_apps_hub (migración de datos desde apps-hub)?
-  default: false
-
 backend_port:
   type: int
   help: Puerto del backend en el host (modo standalone)

@@ -1,7 +1,7 @@
-"""Piezas del admin comunes a las apps (de core.admin y core.importexport de apps-hub).
+"""Piezas del admin comunes a las apps.
 
 En el hub solo entran al admin los administradores (grupo OIDC `hub-admins` o el superusuario local), así que no
-se filtra por usuario como en apps-hub: el `owner_sub` se ve y se exporta como una columna más.
+se filtra por usuario: el `owner_sub` se ve y se exporta como una columna más.
 """
 
 from django.contrib import admin

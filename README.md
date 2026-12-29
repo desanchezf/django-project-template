@@ -24,7 +24,6 @@ Se aplica en la raíz del repo (no en `backend/`) porque GitHub solo lee los wor
 | `app_module` | paquete Python del dominio (por defecto `app_name` con `_`) |
 | `theme`, `theme_mode` | paleta del design system y modo (admin y `hub.yaml`) |
 | `use_celery` | añade worker y beat de Celery |
-| `with_apps_hub_import` | añade `manage.py import_from_apps_hub` e `import_data` (migración de datos de apps-hub; `DUMPS`, `MEDIA_DIRS` y `SPEC` en `<app>/apps_hub_import.py`) |
 | `backend_port`, `frontend_port` | puertos en el host en modo standalone |
 
 ## Contrato del hub que cumple lo generado
@@ -53,7 +52,7 @@ Se aplica en la raíz del repo (no en `backend/`) porque GitHub solo lee los wor
 ## Desarrollo de la plantilla
 
 ```sh
-copier copy --trust --defaults -d app_name=prueba -d use_celery=true -d with_apps_hub_import=true . /tmp/prueba
+copier copy --trust --defaults -d app_name=prueba -d use_celery=true . /tmp/prueba
 cd /tmp/prueba/backend && uv sync && DATABASE_URL=postgres://... uv run pytest
 ```
 

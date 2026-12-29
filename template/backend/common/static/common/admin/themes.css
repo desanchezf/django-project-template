@@ -1,5 +1,5 @@
 /* Copia de frontend/src/theme/tokens.css (design-system/sync.py). No editar a mano. */
-/* Apps Hub — valores de los tokens. <html data-app="…" data-palette="…" data-mode="light|dark">
+/* Valores de los tokens. <html data-app="…" data-palette="…" data-mode="light|dark">
  *
  * Este fichero es de la app (copier no lo pisa). Cada bloque [data-palette][data-mode] define TODOS los tokens de
  * src/theming/contract.json (lo comprueba `npm run lint`); los globales van en :root. */
@@ -701,7 +701,7 @@
 }
 
 
-/* Identidad de cada app (propuesta «Estilos de Apps Hub»): Tablero (betting), Libro mayor (fin), Discos (gym),
+/* Identidad de cada app: Tablero (betting), Libro mayor (fin), Discos (gym),
    Taller (car) y Sello (tiro). Generadas con un contraste mínimo de 4,5:1 en el texto de los botones. */
 [data-palette="tablero"][data-mode="light"] {
   color-scheme: light;

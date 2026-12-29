@@ -313,8 +313,3 @@ JAZZMIN_UI_TWEAKS = {
     "sidebar_nav_flat_style": True,
     "sidebar_nav_child_indent": True,
 }
-{%- if with_apps_hub_import %}
-
-# Migración desde apps-hub: cómo se traduce cada modelo (ver common/importer.py).
-APPS_HUB_IMPORT_SPEC = "{{ app_module }}.apps_hub_import.SPEC"
-{%- endif %}

@@ -23,6 +23,7 @@ from datetime import date, timedelta
 from django.db import transaction
 from django.utils import timezone
 
+from . import push
 from .models import Notice, NoticeSettings
 
 logger = logging.getLogger(__name__)
@@ -246,11 +247,15 @@ def generate(owner_sub: str, *, llm=None) -> list[Notice]:
         conf.save(update_fields=["running", "last_error", "next_run_at"])
         raise
     with transaction.atomic():
-        Notice.objects.filter(owner_sub=owner_sub, dismissed_at__isnull=True).delete()
+        active = Notice.objects.filter(owner_sub=owner_sub, dismissed_at__isnull=True)
+        before = set(active.values_list("title", flat=True))
+        active.delete()
         created = [Notice.objects.create(owner_sub=owner_sub, **item) for item in items]
         conf.running, conf.last_error, conf.last_run_at = False, "", now
         conf.next_run_at = now + cadence_delta(conf.cadence_value, conf.cadence_unit)
         conf.save(update_fields=["running", "last_error", "last_run_at", "next_run_at"])
+        # Push solo de los avisos nuevos: los que ya estaban se regeneran en cada vuelta y no se repiten
+        push.notify_notices([n for n in created if n.title not in before])
     return created
 
 

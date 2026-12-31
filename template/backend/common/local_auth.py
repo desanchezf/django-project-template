@@ -23,6 +23,8 @@ from rest_framework.response import Response
 from rest_framework.throttling import AnonRateThrottle
 from rest_framework.views import APIView
 
+from . import audit
+
 ISSUER = "local"
 ALGORITHM = "HS256"
 
@@ -109,7 +111,10 @@ class LoginView(APIView):
         data = _Login(data=request.data)
         data.is_valid(raise_exception=True)
         user = authenticate(request, **data.validated_data)
+        username = data.validated_data["username"][:150]
         if user is None or not user.is_active:
+            audit.record(request, action="login_failed", status=400, actor_name=username, channel="auth")
             return Response({"detail": "Usuario o contraseña incorrectos."}, status=400)
         token, exp = issue_token(user)
+        audit.record(request, action="login", status=200, actor_sub=sub_for(user), actor_name=username, channel="auth")
         return Response({"access_token": token, "expires_at": exp})

@@ -10,7 +10,7 @@ from import_export import resources
 from import_export.admin import ImportExportModelAdmin
 from import_export.formats.base_formats import CSV
 
-from .models import Notice, NoticeSettings, TaskNotification
+from .models import AuditEvent, Notice, NoticeSettings, PushSettings, PushSubscription, TaskNotification
 
 
 class ReadOnlyAdminMixin:
@@ -61,3 +61,28 @@ class TaskNotificationAdmin(admin.ModelAdmin):
     list_display = ["title", "source", "level", "owner_sub", "created_at", "read_at"]
     list_filter = ["level", "source"]
     search_fields = ["title", "message"]
+
+
+@admin.register(PushSubscription)
+class PushSubscriptionAdmin(admin.ModelAdmin):
+    list_display = ["device", "owner_sub", "created_at", "last_success_at", "failures"]
+    search_fields = ["device", "owner_sub"]
+    readonly_fields = ["endpoint", "p256dh", "auth", "created_at", "last_success_at", "failures"]
+
+
+@admin.register(PushSettings)
+class PushSettingsAdmin(admin.ModelAdmin):
+    list_display = ["owner_sub", "mode", "preview", "quiet_start", "quiet_end"]
+
+
+@admin.register(AuditEvent)
+class AuditEventAdmin(ReadOnlyAdminMixin, admin.ModelAdmin):
+    """Registro inalterable: se consulta, no se edita ni se borra a mano (lo borra la retención)."""
+
+    list_display = ["created_at", "actor_name", "action", "channel", "method", "path", "status", "ip"]
+    list_filter = ["action", "channel", "method"]
+    search_fields = ["actor_name", "actor_sub", "path", "resource", "object_id", "ip"]
+    date_hierarchy = "created_at"
+
+    def has_delete_permission(self, request, obj=None):
+        return False

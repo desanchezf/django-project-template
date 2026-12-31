@@ -6,3 +6,8 @@ class CommonConfig(AppConfig):
 
     name = "common"
     verbose_name = "Plataforma"
+
+    def ready(self):
+        from . import audit
+
+        audit.register_metrics()

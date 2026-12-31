@@ -48,6 +48,18 @@ Se aplica en la raíz del repo (no en `backend/`) porque GitHub solo lee los wor
 - Copia de seguridad propia en la carpeta data-backup (`common/backup.py`, montada en `/data-backup`): `pg_dump` y
   ficheros, cifrados con age y en partes de 20 MB; se conservan las 2 últimas. Diaria a las 4:00 (`DATA_BACKUP_CRON`),
   desde `/admin/backup/` o con `manage.py backup_to_data_backup`. Variables `DATA_BACKUP_*`, documentadas en el módulo.
+- Notificaciones push (`common/push.py`, API `/api/push/`): cada notificación de las tareas y cada aviso nuevo llega
+  a los dispositivos suscritos (Web Push con VAPID; `WEB_PUSH_VAPID_SECRET_KEY`, que genera `orq env`). Por defecto
+  sin contenido («Nueva notificación: <origen>»), con horas de silencio y qué se envía por usuario. Se activa en
+  «Mi cuenta» del frontend; el service worker (`public/sw.js`) las muestra.
+- Auditoría (`common/audit.py`, modelo `AuditEvent`): cada escritura de la API, el admin y MCP, cada login y cada
+  exportación (quién, qué, sobre qué, cuándo, IP y navegador; nunca el cuerpo). Las lecturas dejan una línea de log
+  `common.usage`. `/metrics` publica `hub_audit_*` desde la tabla (no contadores en memoria: hay varios workers);
+  en platform, dashboard «Uso y auditoría» y alerta de logins fallidos.
+- Gobierno del dato: `GET /api/me/activity/`, `/api/me/data/` y `/api/me/export/` (el usuario descarga todo lo suyo
+  en JSON, sin secretos); `manage.py user_data count|export|delete --sub <sub>`; retención diaria de lo que es
+  registro (`common/retention.py`: auditoría 365 días, notificaciones 90, uso del LLM 90, push sin uso 60;
+  `*_RETENTION_DAYS`). Cada app documenta su inventario de datos en la sección «Datos y privacidad» de su README.
 
 ## Desarrollo de la plantilla
 

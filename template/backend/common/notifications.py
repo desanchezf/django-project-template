@@ -16,6 +16,7 @@ from django.apps import apps
 from django.db.models import Q
 from django.utils import timezone
 
+from . import push
 from .models import TaskNotification
 
 PAGE = 50
@@ -43,6 +44,8 @@ CONFIG = Config()
 
 def configure(*, legacy: str = "") -> None:
     CONFIG.legacy = legacy
+    if legacy:
+        push.connect_legacy(legacy)  # push también de las filas del modelo antiguo
 
 
 def _legacy_model():
@@ -66,7 +69,7 @@ def notify(
     owner_sub: str | None = None,
 ) -> list[TaskNotification]:
     subs = [owner_sub] if owner_sub else recipients()
-    return TaskNotification.objects.bulk_create(
+    rows = TaskNotification.objects.bulk_create(
         TaskNotification(
             owner_sub=sub,
             source=source[:80],
@@ -78,6 +81,8 @@ def notify(
         )
         for sub in subs
     )
+    push.notify_rows(rows)  # y por push, según los ajustes de cada usuario (common/push.py)
+    return rows
 
 
 # --- Lectura para la API: las propias y las del modelo antiguo de la app, con el mismo formato -----------------

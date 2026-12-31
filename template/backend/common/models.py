@@ -107,3 +107,88 @@ class TaskNotification(OwnedModel):
 
     def __str__(self):
         return self.title
+
+
+class PushSubscription(OwnedModel):
+    """Un navegador o una WebApp instalada que recibe notificaciones push (Web Push, common/push.py)."""
+
+    endpoint = models.URLField("endpoint", max_length=1000, unique=True)
+    p256dh = models.CharField("clave p256dh", max_length=200)
+    auth = models.CharField("clave auth", max_length=100)
+    device = models.CharField("dispositivo", max_length=200, blank=True, help_text="Del User-Agent, para reconocerlo.")
+    created_at = models.DateTimeField("alta", auto_now_add=True)
+    last_success_at = models.DateTimeField("último envío", null=True, blank=True)
+    failures = models.PositiveSmallIntegerField("fallos seguidos", default=0)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        verbose_name = "suscripción push"
+        verbose_name_plural = "suscripciones push"
+
+    def __str__(self):
+        return self.device or self.endpoint[:60]
+
+
+class PushSettings(OwnedModel):
+    """Qué notificaciones de un usuario llegan por push y cómo se ven en la pantalla bloqueada."""
+
+    class Mode(models.TextChoices):
+        ALL = "all", "Todas"
+        DEFAULT = "default", "Avisos y problemas"
+        PROBLEMS = "problems", "Solo problemas"
+        OFF = "off", "Ninguna"
+
+    mode = models.CharField("qué se envía", max_length=10, choices=Mode.choices, default=Mode.DEFAULT)
+    preview = models.BooleanField(
+        "mostrar el contenido",
+        default=False,
+        help_text="Sin marcar, el push solo dice de dónde viene (en la pantalla bloqueada no se ve el detalle).",
+    )
+    quiet_start = models.TimeField("silencio desde", null=True, blank=True)
+    quiet_end = models.TimeField("silencio hasta", null=True, blank=True)
+
+    class Meta:
+        constraints = [models.UniqueConstraint(fields=["owner_sub"], name="push_settings_owner_unique")]
+        verbose_name = "ajustes de push"
+        verbose_name_plural = "ajustes de push"
+
+    def __str__(self):
+        return f"{self.owner_sub}: {self.get_mode_display()}"
+
+
+class AuditEvent(models.Model):
+    """Registro de auditoría (common/audit.py): quién hizo qué, sobre qué, cuándo y desde dónde. Solo escrituras,
+    logins y exportaciones; nunca el contenido de las peticiones."""
+
+    class Action(models.TextChoices):
+        CREATE = "create", "Crear"
+        UPDATE = "update", "Modificar"
+        DELETE = "delete", "Borrar"
+        ACTION = "action", "Acción"
+        LOGIN = "login", "Inicio de sesión"
+        LOGIN_FAILED = "login_failed", "Inicio de sesión fallido"
+        EXPORT = "export", "Exportación de datos"
+
+    created_at = models.DateTimeField("fecha", auto_now_add=True, db_index=True)
+    actor_sub = models.CharField("quién (sub)", max_length=255, blank=True, db_index=True)
+    actor_name = models.CharField("quién", max_length=150, blank=True)
+    action = models.CharField("acción", max_length=16, choices=Action.choices)
+    channel = models.CharField("canal", max_length=10, help_text="api, admin, mcp o auth.")
+    method = models.CharField("método", max_length=8)
+    path = models.CharField("ruta", max_length=300)
+    resource = models.CharField("recurso", max_length=120, blank=True, help_text="La vista o el modelo afectado.")
+    object_id = models.CharField("objeto", max_length=64, blank=True)
+    status = models.PositiveSmallIntegerField("respuesta")
+    ip = models.GenericIPAddressField("IP", null=True, blank=True)
+    user_agent = models.CharField("navegador", max_length=200, blank=True)
+    request_id = models.CharField("id de petición", max_length=64, blank=True)
+    duration_ms = models.PositiveIntegerField("duración (ms)", default=0)
+
+    class Meta:
+        ordering = ["-created_at", "-pk"]
+        indexes = [models.Index(fields=["actor_sub", "created_at"])]
+        verbose_name = "evento de auditoría"
+        verbose_name_plural = "auditoría"
+
+    def __str__(self):
+        return f"{self.actor_name or self.actor_sub or 'anónimo'} · {self.get_action_display()} · {self.path}"

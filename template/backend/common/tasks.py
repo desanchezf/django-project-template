@@ -66,3 +66,26 @@ def generate_notices(owner_sub: str) -> None:
         link="avisos",
         owner_sub=owner_sub,
     )
+
+
+# Reintentos con espera: un servidor de push caído un rato no pierde la notificación.
+@shared_task(
+    name="common.tasks.send_push",
+    ignore_result=True,
+    autoretry_for=(ConnectionError,),
+    retry_backoff=True,
+    max_retries=3,
+)
+def send_push(owner_sub: str, data: dict, urgency: str = "normal") -> None:
+    from common import push
+
+    push.deliver(owner_sub, data, urgency)
+
+
+@shared_task(name="common.tasks.apply_retention", ignore_result=True)
+def apply_retention() -> dict:
+    """Cada noche: borra los registros (auditoría, notificaciones, uso del LLM...) pasado su plazo
+    (common/retention.py)."""
+    from common import retention
+
+    return retention.apply()

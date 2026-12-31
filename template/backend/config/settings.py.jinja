@@ -58,6 +58,8 @@ MIDDLEWARE = [
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
     "django.contrib.auth.middleware.AuthenticationMiddleware",
+    # Auditoría de escrituras y logins (common/audit.py): después de la autenticación
+    "common.audit.AuditMiddleware",
     "django.contrib.messages.middleware.MessageMiddleware",
     "django.middleware.clickjacking.XFrameOptionsMiddleware",
     "django_prometheus.middleware.PrometheusAfterMiddleware",
@@ -190,6 +192,20 @@ LLM_THINK = env.bool("LLM_THINK", default=False)
 LLM_MAX_TOKENS = env.int("LLM_MAX_TOKENS", default=2048)
 # Contexto del asistente con herramientas (tokens): las definiciones de las herramientas ocupan bastante
 LLM_NUM_CTX = env.int("LLM_NUM_CTX", default=16384)
+
+# --- Notificaciones push (common/push.py) ----------------------------------------------------------------------
+# Clave privada VAPID: 32 bytes en base64url (`orq env` la genera). Vacía: sin push (la app funciona igual).
+WEB_PUSH_VAPID_SECRET_KEY = env("WEB_PUSH_VAPID_SECRET_KEY", default="")
+# Contacto que reciben los servidores de push (Apple, Google, Mozilla) por si hay un problema con los envíos
+WEB_PUSH_CONTACT = env("WEB_PUSH_CONTACT", default=f"mailto:admin@{APP_NAME}.local")
+
+# --- Auditoría y retención (common/audit.py, common/retention.py) ----------------------------------------------
+AUDIT_ENABLED = env.bool("AUDIT_ENABLED", default=True)
+# Días que se conserva cada registro (0: siempre). Los datos de la app no caducan nunca.
+AUDIT_RETENTION_DAYS = env.int("AUDIT_RETENTION_DAYS", default=365)
+NOTIFICATION_RETENTION_DAYS = env.int("NOTIFICATION_RETENTION_DAYS", default=90)
+LLM_REQUEST_RETENTION_DAYS = env.int("LLM_REQUEST_RETENTION_DAYS", default=90)
+PUSH_STALE_DAYS = env.int("PUSH_STALE_DAYS", default=60)
 
 # --- Ficheros ---------------------------------------------------------------------------------------------------
 STATIC_URL = "/static/"

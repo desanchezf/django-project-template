@@ -48,21 +48,27 @@ def generate_notices(owner_sub: str) -> None:
     from common import notices, notifications
     from common.llm import LLMBadResponse, LLMUnavailable
 
+    failing = bool(notices.settings_for(owner_sub).last_error)
     try:
         created = notices.generate(owner_sub)
     except (LLMUnavailable, LLMBadResponse) as exc:
-        # queda en last_error y se reintenta en la siguiente vuelta
-        notifications.notify(
-            "Avisos con IA", "No se pudieron generar los avisos", str(exc), level="error", owner_sub=owner_sub
-        )
+        # queda en last_error y se reintenta en la siguiente vuelta; se notifica solo el primer fallo seguido
+        if not failing:
+            notifications.notify(
+                "Avisos con IA", "No se pudieron generar los avisos", str(exc), level="error", owner_sub=owner_sub
+            )
         return
-    lines = "\n".join(f"• {n.title}" + (f": {n.detail}" if n.detail else "") for n in created)
+    # Los avisos se regeneran en cada vuelta: solo se notifican los que no estaban ya (los demás siguen en «Avisos»)
+    new = [n for n in created if getattr(n, "is_new", True)]
+    if not new:
+        return
+    lines = "\n".join(f"• {n.title}" + (f": {n.detail}" if n.detail else "") for n in new)
     notifications.notify(
         "Avisos con IA",
-        f"Avisos generados: {len(created)}" if created else "Avisos revisados: todo en orden",
-        lines or "El modelo no ha encontrado nada que avisar en tus datos.",
+        f"Avisos nuevos: {len(new)}",
+        lines,
         level="info",
-        data={"avisos": [n.title for n in created]},
+        data={"avisos": [n.title for n in new]},
         link="avisos",
         owner_sub=owner_sub,
     )

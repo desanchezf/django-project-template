@@ -275,11 +275,13 @@ def generate(owner_sub: str, *, llm=None) -> list[Notice]:
         before = set(active.values_list("title", flat=True))
         active.delete()
         created = [Notice.objects.create(owner_sub=owner_sub, **item) for item in items]
+        for n in created:
+            n.is_new = n.title not in before  # la tarea solo notifica los nuevos (common/tasks.py)
         conf.running, conf.last_error, conf.last_run_at = False, "", now
         conf.next_run_at = now + cadence_delta(conf.cadence_value, conf.cadence_unit)
         conf.save(update_fields=["running", "last_error", "last_run_at", "next_run_at"])
         # Push solo de los avisos nuevos: los que ya estaban se regeneran en cada vuelta y no se repiten
-        push.notify_notices([n for n in created if n.title not in before])
+        push.notify_notices([n for n in created if n.is_new])
     return created
 
 

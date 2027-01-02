@@ -5,7 +5,7 @@ import pytest
 from common import notifications, tasks
 from common.auth import profile_model
 from common.llm import LLMUnavailable
-from common.models import Notice, TaskNotification
+from common.models import Notice, NoticeSettings, TaskNotification
 
 
 @pytest.mark.django_db
@@ -72,12 +72,25 @@ def test_tasks_leave_a_notification():
     with mock.patch("common.notices.generate", return_value=[Notice(title="ITV caducada", detail="El 01/12")]):
         tasks.generate_notices("ana")
     done = TaskNotification.objects.get(source="Avisos con IA")
-    assert done.title == "Avisos generados: 1"
+    assert done.title == "Avisos nuevos: 1"
     assert "ITV caducada: El 01/12" in done.message
+
+    # los que ya estaban no se vuelven a notificar
+    again = Notice(title="ITV caducada", detail="El 01/12")
+    again.is_new = False
+    with mock.patch("common.notices.generate", return_value=[again]):
+        tasks.generate_notices("ana")
+    assert TaskNotification.objects.filter(source="Avisos con IA").count() == 1
 
     with mock.patch("common.notices.generate", side_effect=LLMUnavailable("Ollama no responde")):
         tasks.generate_notices("ana")
-    assert TaskNotification.objects.filter(source="Avisos con IA", level="error").exists()
+    assert TaskNotification.objects.filter(source="Avisos con IA", level="error").count() == 1
+
+    # el mismo fallo en las vueltas siguientes no se repite
+    NoticeSettings.objects.filter(owner_sub="ana").update(last_error="Ollama no responde")
+    with mock.patch("common.notices.generate", side_effect=LLMUnavailable("Ollama no responde")):
+        tasks.generate_notices("ana")
+    assert TaskNotification.objects.filter(source="Avisos con IA", level="error").count() == 1
 
 
 def test_legacy_rows_get_a_title_and_a_level():

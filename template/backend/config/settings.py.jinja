@@ -283,6 +283,8 @@ HUB_THEME_PALETTE = env("HUB_THEME_PALETTE", default="{{ theme }}")
 HUB_THEME_MODE = env("HUB_THEME_MODE", default="{{ theme_mode }}")
 # data-app del admin: elige el color de acento de la app en el estilo común (design-system/tokens.json).
 HUB_APP_ID = "{{ app_id }}"
+from common.admin_icons import ADMIN_ICONS  # noqa: E402
+
 HUB_ICON = "{{ icon }}"
 
 JAZZMIN_SETTINGS = {
@@ -303,19 +305,10 @@ JAZZMIN_SETTINGS = {
     "default_icon_parents": "fas fa-folder",
     "default_icon_children": "fas fa-circle",
     "icons": {
-        "auth": "fas fa-users-cog",
-        "auth.User": "fas fa-user-shield",
-        "auth.Group": "fas fa-users",
+        # Lo común (usuarios, tareas, plataforma, asistente): common/admin_icons.py
+        **ADMIN_ICONS,
         "{{ app_module }}": HUB_ICON,
         "{{ app_module }}.Profile": "fas fa-id-badge",
-{%- if use_celery %}
-        "django_celery_beat": "fas fa-clock",
-        "django_celery_beat.PeriodicTask": "fas fa-redo",
-        "django_celery_beat.CrontabSchedule": "fas fa-calendar-alt",
-        "django_celery_beat.IntervalSchedule": "fas fa-hourglass-half",
-        "django_celery_beat.ClockedSchedule": "fas fa-stopwatch",
-        "django_celery_beat.SolarSchedule": "fas fa-sun",
-{%- endif %}
     },
 }
 JAZZMIN_UI_TWEAKS = {

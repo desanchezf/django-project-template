@@ -153,6 +153,15 @@ code, kbd, pre, samp, .readonly, td.field-id { font-family: var(--adm-font-mono)
 .app-header .ds-admin-user:hover { background: none; }
 .app-header .navbar-nav .nav-item .btn,
 .app-header .navbar-nav .nav-link[data-lte-toggle] { border-radius: var(--adm-r-pill); }
+/* Botones redondos de la cabecera (menú de usuario, tema): círculo de 40 px con borde, sin la sombra de .btn
+   (sobre la cápsula de 45×40 de Bootstrap parecía un círculo cortado) */
+.app-header .navbar-nav .nav-link.btn {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 40px; height: 40px; padding: 0;
+  border: 1px solid var(--line); border-radius: 50%; box-shadow: none;
+}
+.app-header .navbar-nav .nav-link.btn:hover { background: var(--surface-2); color: var(--ink); }
+.app-header .navbar-nav .nav-link.btn:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
 /* --- Barra lateral: flotante y redondeada en escritorio, grupos en mono --- */
 #jazzy-sidebar.app-sidebar {
@@ -250,6 +259,8 @@ code, kbd, pre, samp, .readonly, td.field-id { font-family: var(--adm-font-mono)
   background: var(--surface);
   border: 1px solid var(--line);
 }
+/* AdminLTE deja la miga de la cabecera sin relleno (.app-main .app-content-header .breadcrumb): el texto tocaba el borde */
+.app-main .app-content-header .breadcrumb { padding: 0 16px; line-height: 2.25rem; }
 
 /* --- Tarjetas: superficie suave, muy redondeadas, sin sombra --- */
 .card, .module, .inline-group {
@@ -557,4 +568,12 @@ form .input-group > input.form-control { width: 1% !important; max-width: none; 
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition-duration: 0ms !important; animation-duration: 0ms !important; }
+}
+
+/* --- Listados: sin hueco de acciones vacío; total y paginación a todo el ancho en pantallas estrechas --- */
+#changelist .change-list-actions:not(:has(.col-12 > *)) { display: none; }
+#changelist .dataTables_info { white-space: nowrap; }
+@media (max-width: 767.98px) {
+  #changelist > .row > .col-5, #changelist > .row > .col-7 { flex: 0 0 100%; max-width: 100%; }
+  #changelist .pagination { float: none !important; margin-top: 8px !important; }
 }

@@ -10,7 +10,7 @@ from import_export import resources
 from import_export.admin import ImportExportModelAdmin
 from import_export.formats.base_formats import CSV
 
-from .models import AuditEvent, Notice, NoticeSettings, PushSettings, PushSubscription, TaskNotification
+from .models import AppSetting, AuditEvent, Notice, NoticeSettings, PushSettings, PushSubscription, TaskNotification
 
 
 class ReadOnlyAdminMixin:
@@ -73,6 +73,15 @@ class PushSubscriptionAdmin(admin.ModelAdmin):
 @admin.register(PushSettings)
 class PushSettingsAdmin(admin.ModelAdmin):
     list_display = ["owner_sub", "mode", "preview", "quiet_start", "quiet_end"]
+
+
+@admin.register(AppSetting)
+class AppSettingAdmin(admin.ModelAdmin):
+    """Lo normal es cambiarlos desde «Ajustes» del frontal, que valida cada valor."""
+
+    list_display = ["key", "value", "updated_at", "updated_by"]
+    search_fields = ["key"]
+    readonly_fields = ["updated_at", "updated_by"]
 
 
 @admin.register(AuditEvent)

@@ -5,7 +5,7 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric import rsa
 from django.core.cache import cache
 
-from common import llm
+from common import app_settings, llm
 from common.llm.adapters import FakeAdapter
 
 ISSUER = "https://auth.test/application/o/app"
@@ -22,8 +22,10 @@ def _clean(settings):
     settings.ASSISTANT_LOG_SECRET_KEY = "test-log-key"
     settings.REDIS_URL = ""
     cache.clear()
+    app_settings.clear_cache()  # los valores de «Ajustes» de un test no pasan al siguiente
     yield
     llm.set_llm(None)
+    app_settings.clear_cache()
 
 
 @pytest.fixture(scope="session")

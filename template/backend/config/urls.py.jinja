@@ -21,6 +21,7 @@ urlpatterns = [
     path("api/push/", include("common.push_views")),
     path("api/notices/", include("common.notices_views")),
     path("api/notifications/", include("common.notifications_views")),
+    path("api/settings/", include("common.settings_views")),
     path("api/auth/login/", LoginView.as_view(), name="auth-login"),
     path("mcp", MCPView.as_view(), name="mcp"),
     path("api/assistant/", AssistantView.as_view(), name="assistant"),

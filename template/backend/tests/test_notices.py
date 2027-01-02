@@ -129,3 +129,23 @@ def test_far_done_and_contradictory_notices_are_dropped():
     ]
     titles = [n["title"] for n in _clean(items, today)]
     assert titles == ["Seguro", "Revisión pendiente", "Sin fecha", "Factura atrasada"]
+
+
+def test_notices_with_dates_or_ages_not_in_the_data_are_dropped():
+    from datetime import date
+
+    from common.notices import _clean
+
+    today = date(2027, 1, 2)
+    data = "Última medida (24/12/2026). Último cardio: 2026-10-12T18:20. Señal: vence 2027-01-03T09:39. Hace 82 días."
+    items = [
+        {"title": "Hace 87 días que no te mides", "detail": "Última medida: 07/10/2026."},  # fecha inventada
+        {"title": "Medidas al día", "detail": "Última medida: 24/12/2026."},
+        {"title": "Hace 82 días que no entrenas", "detail": "Último entreno: 12/10/2026."},
+        {"title": "Hace 40 días que no entrenas", "detail": "Sin entrenos."},  # antigüedad sin base
+        {"title": "Señal", "detail": "Vence el 03/01/2027."},
+        {"title": "TODOs abiertos", "detail": "Desde el 24/12/2026, hace más de un mes."},  # son 9 días
+        {"title": "Resumen de hoy", "detail": "Hoy, 02/01/2027, nada más."},
+    ]
+    titles = [n["title"] for n in _clean(items, today, data)]
+    assert titles == ["Medidas al día", "Hace 82 días que no entrenas", "Señal", "Resumen de hoy"]

@@ -127,6 +127,10 @@ def build_messages(data: str, dismissed: list[str]) -> list[dict]:
         "(si no hay CVs, entrenos o registros, el aviso es que faltan, no que estén viejos). "
         "Si no puedes justificar un aviso con un dato concreto de abajo, no lo escribas. "
         "No avises de lo que ya está hecho: tareas completadas, recordatorios cumplidos o problemas resueltos.",
+        "Cada aviso tiene que dejar algo que el usuario pueda hacer. No avises del funcionamiento normal de la app "
+        "(algo que caduca o se renueva solo, una probabilidad, un dato sin acción posible). "
+        "Las fechas, cópialas tal cual de los datos. Una antigüedad («hace 12 días») solo si la calculas con la "
+        "fecha de hoy; si no, da la fecha. El título y el detalle no se contradicen.",
         f"Como mucho {MAX_NOTICES} avisos, ordenados de más a menos urgente. Escribe en español.",
         "level: neg si es urgente o ya está vencido, warn si conviene atenderlo pronto, info para el resto.",
         "title: una frase corta con el objeto concreto (p. ej. el vehículo o la tarea). detail: una o dos frases "
@@ -164,7 +168,7 @@ MONTHS = {
     )
 }
 _DMY = re.compile(r"\b(\d{1,2})/(\d{1,2})/(\d{2}|\d{4})\b")
-_ISO = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})\b")
+_ISO = re.compile(r"\b(\d{4})-(\d{2})-(\d{2})(?!\d)")  # también 2026-12-31T09:00
 _WORDS = re.compile(r"\b(\d{1,2}) de (" + "|".join(MONTHS) + r")(?: de(?:l)? (\d{4}))?", re.IGNORECASE)
 _DONE = re.compile(
     r"(?<!no )\b(?:ya )?(?:est[áa]n?|fue(?:ron)?|ha(?:n)? sido|se ha(?:n)?)\s+"
@@ -172,6 +176,8 @@ _DONE = re.compile(
     re.IGNORECASE,
 )
 _OVERDUE = re.compile(r"\b(?:vencid|caducad|atrasad|pasad)[oa]s?\b", re.IGNORECASE)
+_AGO = re.compile(r"\b(?:hace|desde hace|llevas?|lleva[n]?)\s+(\d+)\s+d[ií]as\b", re.IGNORECASE)
+_OVER_A_MONTH = re.compile(r"\bmás de (?:un mes|30 días|\d+ meses)\b", re.IGNORECASE)
 
 
 def _dates(text: str, today: date) -> list[date]:
@@ -202,13 +208,31 @@ def _useless(title: str, detail: str, today: date) -> bool:
     return bool(dates and _OVERDUE.search(title) and all(d > today for d in dates))
 
 
-def _clean(items, today: date | None = None) -> list[dict]:
+def _unfounded(title: str, detail: str, today: date, data: str) -> bool:
+    """Lo que el modelo (uno local y pequeño) se inventa aunque se le pida que no: una fecha que no está en los datos,
+    un «hace N días» que no sale de ninguna fecha de los datos, o «más de un mes» con fechas de hace menos."""
+    text = f"{title} {detail}"
+    known = set(_dates(data, today))
+    dates = _dates(text, today)
+    if any(d not in known and d != today for d in dates):
+        return True
+    for match in _AGO.finditer(text):
+        days = int(match.group(1))
+        if not re.search(rf"\b{days}\s+d[ií]as", data) and not any(abs((today - d).days - days) <= 1 for d in known):
+            return True
+    return bool(_OVER_A_MONTH.search(text) and dates and all((today - d).days < 30 for d in dates))
+
+
+def _clean(items, today: date | None = None, data: str | None = None) -> list[dict]:
+    """Los avisos del modelo que se pueden justificar. Con `data` (lo que vio el modelo), además, sin fechas ni
+    antigüedades inventadas."""
     today = today or timezone.localdate()
     out = []
     for item in items if isinstance(items, list) else []:
         if not isinstance(item, dict) or not str(item.get("title", "")).strip():
             continue
-        if _useless(str(item["title"]), str(item.get("detail") or ""), today):
+        title, detail = str(item["title"]), str(item.get("detail") or "")
+        if _useless(title, detail, today) or (data is not None and _unfounded(title, detail, today, data)):
             continue
         level = item.get("level") if item.get("level") in Notice.Level.values else Notice.Level.INFO
         link = str(item.get("link") or "").strip()
@@ -240,7 +264,7 @@ def generate(owner_sub: str, *, llm=None) -> list[Notice]:
         with as_source("avisos"):
             data = collect_data(_user(owner_sub))
             answer = ask_json(build_messages(data, dismissed), SCHEMA, llm=llm, temperature=0.2, model=default_model())
-        items = _clean(answer.get("notices") if isinstance(answer, dict) else answer)
+        items = _clean(answer.get("notices") if isinstance(answer, dict) else answer, data=data)
     except (LLMUnavailable, LLMBadResponse) as exc:
         conf.running, conf.last_error = False, str(exc)
         conf.next_run_at = now + min(cadence_delta(conf.cadence_value, conf.cadence_unit), timedelta(hours=1))

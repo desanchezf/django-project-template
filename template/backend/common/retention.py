@@ -29,6 +29,10 @@ DEFAULTS = {
 
 
 def days(name: str) -> int:
+    from . import app_settings
+
+    if name in app_settings.REGISTRY:  # cambiable desde «Ajustes»
+        return int(app_settings.get(name))
     return int(getattr(settings, name, DEFAULTS[name]))
 
 

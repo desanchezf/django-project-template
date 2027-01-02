@@ -17,10 +17,9 @@ import logging
 import time
 from datetime import timedelta
 
-from django.conf import settings
 from django.utils import timezone
 
-from . import context
+from . import app_settings, context
 
 log = logging.getLogger("common.audit")
 usage_log = logging.getLogger("common.usage")
@@ -145,7 +144,7 @@ class AuditMiddleware:
         started = time.monotonic()
         response = self.get_response(request)
         path = request.path
-        if not getattr(settings, "AUDIT_ENABLED", True) or path.startswith(SKIP):
+        if path.startswith(SKIP) or not app_settings.get("AUDIT_ENABLED"):
             return response
         if path.startswith("/api/"):
             sub, name = actor(request)

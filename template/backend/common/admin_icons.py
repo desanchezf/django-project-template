@@ -22,6 +22,7 @@ ADMIN_ICONS = {
     "common.PushSubscription": "fas fa-mobile-screen",
     "common.PushSettings": "fas fa-bell-concierge",
     "common.AuditEvent": "fas fa-clipboard-list",
+    "common.AppSetting": "fas fa-gear",
     "assistant": "fas fa-robot",
     "assistant.Conversation": "fas fa-comments",
     "assistant.LLMModel": "fas fa-microchip",

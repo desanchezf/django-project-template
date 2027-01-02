@@ -192,3 +192,22 @@ class AuditEvent(models.Model):
 
     def __str__(self):
         return f"{self.actor_name or self.actor_sub or 'anónimo'} · {self.get_action_display()} · {self.path}"
+
+
+class AppSetting(models.Model):
+    """Valor de un parámetro de la app cambiado desde «Ajustes» (common/app_settings.py). Sin fila, manda el de
+    settings (variable de entorno o su valor por defecto). Es de la app, no de un usuario: lo cambia un
+    administrador."""
+
+    key = models.CharField("parámetro", max_length=100, unique=True)
+    value = models.JSONField("valor")
+    updated_at = models.DateTimeField("actualizado", auto_now=True)
+    updated_by = models.CharField("cambiado por", max_length=255, blank=True)
+
+    class Meta:
+        ordering = ["key"]
+        verbose_name = "ajuste de la app"
+        verbose_name_plural = "ajustes de la app"
+
+    def __str__(self):
+        return f"{self.key} = {self.value}"

@@ -1,8 +1,8 @@
 """Crea (o actualiza) un usuario local de Django para el login local (AUTH_MODE=local) y el admin.
 
-    manage.py ensure_user david --password '...' --sub <sub del hub>
+    manage.py ensure_user dsanchez --password '...' --sub <sub del hub>
     manage.py ensure_user admin --password '...' --superuser
-    manage.py ensure_user david --password '...' --staff   (gestiona el contenido de la app sin ser superusuario)
+    manage.py ensure_user dsanchez --password '...' --staff   (gestiona el contenido de la app sin ser superusuario)
 
 La contraseña también puede llegar por la variable de entorno ENSURE_USER_PASSWORD (así no queda en el historial ni
 en la lista de procesos). `--sub` enlaza el usuario con el perfil local de ese `sub` (HUB_PROFILE_MODEL), que es lo
